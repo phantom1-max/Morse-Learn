@@ -82,6 +82,7 @@ fun AnimatedStreakFlame(
     Canvas(modifier = modifier.size(size)) {
         val w = this.size.width
         val h = this.size.height
+        if (w <= 0f || h <= 0f) return@Canvas
         val cx = w * 0.5f
         val baseY = h * 0.86f
 
@@ -91,7 +92,7 @@ fun AnimatedStreakFlame(
 
         // 1. Soft atmospheric radial glow behind the flame
         if (tier != StreakFireTier.DORMANT) {
-            val glowRadius = w * (0.48f * pulse)
+            val glowRadius = (w * (0.48f * pulse)).coerceAtLeast(1f)
             drawCircle(
                 brush = Brush.radialGradient(
                     colors = listOf(

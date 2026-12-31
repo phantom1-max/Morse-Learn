@@ -86,14 +86,15 @@ fun MainScreen(viewModel: MorseViewModel = viewModel()) {
     val userProfile by viewModel.userProfile.collectAsState()
     val pendingStreakCelebration by viewModel.pendingStreakCelebration.collectAsState()
 
+    val streakCelebration = pendingStreakCelebration
     if (showHeroWelcome) {
         com.example.ui.components.HeroWelcomeDialog(
             viewModel = viewModel,
             onDismiss = { showHeroWelcome = false }
         )
-    } else if (pendingStreakCelebration != null) {
+    } else if (streakCelebration != null) {
         com.example.ui.components.StreakRenewedCelebrationDialog(
-            event = pendingStreakCelebration!!,
+            event = streakCelebration,
             onDismiss = { viewModel.dismissStreakCelebration() }
         )
     }

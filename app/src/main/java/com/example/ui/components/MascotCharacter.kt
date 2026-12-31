@@ -102,6 +102,7 @@ fun MascotCharacter(
             Canvas(modifier = Modifier.size(size)) {
                 val w = this.size.width
                 val h = this.size.height
+                if (w <= 0f || h <= 0f) return@Canvas
 
                 val primaryColor = Color(costume.primaryColorHex)
                 val accentColor = Color(costume.accentColorHex)

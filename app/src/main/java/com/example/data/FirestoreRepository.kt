@@ -2,7 +2,7 @@ package com.example.data
 
 import android.content.Context
 import android.util.Log
-import com.example.R
+import com.google.firebase.FirebaseApp
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.SetOptions
@@ -14,20 +14,38 @@ import kotlinx.coroutines.tasks.await
 
 class FirestoreRepository(context: Context) {
 
-    private val dbId = context.getString(R.string.firestore_database_id)
-    private val firestore: FirebaseFirestore = FirebaseFirestore.getInstance(dbId)
+    private val firestore: FirebaseFirestore? = runCatching {
+        val hasFirebase = FirebaseApp.getApps(context).isNotEmpty() ||
+            FirebaseApp.initializeApp(context) != null
+        if (!hasFirebase) return@runCatching null
+
+        val resId = context.resources.getIdentifier(
+            "firestore_database_id",
+            "string",
+            context.packageName
+        )
+        val dbId = if (resId != 0) context.getString(resId) else ""
+        if (dbId.isNotBlank()) {
+            FirebaseFirestore.getInstance(dbId)
+        } else {
+            FirebaseFirestore.getInstance()
+        }
+    }.onFailure { e ->
+        Log.w("FirestoreRepo", "Firestore unavailable at startup: ${e.message}")
+    }.getOrNull()
 
     /**
      * Observes real-time user profile data.
      */
     fun observeUserProfile(userId: String): Flow<UserProfile?> = callbackFlow {
-        if (userId.isBlank()) {
+        val db = firestore
+        if (userId.isBlank() || db == null) {
             trySend(null)
             close()
             return@callbackFlow
         }
 
-        val docRef = firestore.collection("users").document(userId)
+        val docRef = db.collection("users").document(userId)
         val listener = docRef.addSnapshotListener { snapshot, error ->
             if (error != null) {
                 Log.w("FirestoreRepo", "Error observing user profile", error)
@@ -49,6 +67,7 @@ class FirestoreRepository(context: Context) {
      */
     suspend fun saveUserProfile(profile: UserProfile): Result<Unit> {
         return try {
+            val db = firestore ?: return Result.failure(IllegalStateException("Firestore unavailable"))
             if (profile.userId.isBlank()) {
                 return Result.failure(IllegalArgumentException("User ID cannot be blank"))
             }
@@ -77,7 +96,7 @@ class FirestoreRepository(context: Context) {
                 "updatedAt" to FieldValue.serverTimestamp()
             )
 
-            firestore.collection("users")
+            db.collection("users")
                 .document(profile.userId)
                 .set(data, SetOptions.merge())
                 .await()
@@ -95,11 +114,12 @@ class FirestoreRepository(context: Context) {
      */
     suspend fun recordQuizResult(quizResult: QuizResult): Result<Unit> {
         return try {
+            val db = firestore ?: return Result.failure(IllegalStateException("Firestore unavailable"))
             if (quizResult.userId.isBlank()) {
                 return Result.failure(IllegalArgumentException("User ID cannot be blank"))
             }
 
-            val docRef = firestore.collection("quiz_results").document()
+            val docRef = db.collection("quiz_results").document()
             val data = hashMapOf<String, Any>(
                 "id" to docRef.id,
                 "userId" to quizResult.userId,

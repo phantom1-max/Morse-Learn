@@ -93,7 +93,9 @@ class MorseViewModel(application: Application) : AndroidViewModel(application) {
 
     init {
         // Restore guest/cached daily streak immediately on launch
-        _localProfile.value = StreakManager.mergeFromLocalPrefs(getApplication(), _localProfile.value)
+        _localProfile.value = runCatching {
+            StreakManager.mergeFromLocalPrefs(getApplication(), _localProfile.value)
+        }.getOrDefault(_localProfile.value)
 
         // Observe cloud profile when user signs in
         viewModelScope.launch {
@@ -101,9 +103,11 @@ class MorseViewModel(application: Application) : AndroidViewModel(application) {
                 if (user != null) {
                     firestoreRepo.observeUserProfile(user.uid).collect { cloudProfile ->
                         if (cloudProfile != null) {
-                            val merged = StreakManager.mergeFromLocalPrefs(getApplication(), cloudProfile)
+                            val merged = runCatching {
+                                StreakManager.mergeFromLocalPrefs(getApplication(), cloudProfile)
+                            }.getOrDefault(cloudProfile)
                             _localProfile.value = merged
-                            StreakManager.saveToLocalPrefs(getApplication(), merged)
+                            runCatching { StreakManager.saveToLocalPrefs(getApplication(), merged) }
                         } else {
                             // First time cloud user: initialize document with current local profile
                             val initialCloudProfile = _localProfile.value.copy(

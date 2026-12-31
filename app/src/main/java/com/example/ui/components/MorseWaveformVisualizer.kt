@@ -187,11 +187,12 @@ fun MorseWaveformVisualizer(
             ) {
                 val w = size.width
                 val h = size.height
+                if (w <= 0f || h <= 0f) return@Canvas
                 val midY = h / 2f
 
                 // 1. Soft center glow bloom while tone is actively sounding
                 if (energy > 0.3f) {
-                    val glowRadius = w * 0.42f * energy.coerceAtMost(1f)
+                    val glowRadius = (w * 0.42f * energy.coerceAtMost(1f)).coerceAtLeast(1f)
                     drawCircle(
                         brush = Brush.radialGradient(
                             colors = listOf(

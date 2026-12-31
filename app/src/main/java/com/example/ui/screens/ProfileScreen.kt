@@ -111,9 +111,10 @@ fun ProfileScreen(viewModel: MorseViewModel) {
                     color = MaterialTheme.colorScheme.onPrimaryContainer
                 )
 
-                if (currentUser?.email != null) {
+                val userEmail = currentUser?.email
+                if (!userEmail.isNullOrBlank()) {
                     Text(
-                        text = currentUser!!.email!!,
+                        text = userEmail,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.75f)
                     )
@@ -254,10 +255,11 @@ fun ProfileScreen(viewModel: MorseViewModel) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
 
-                if (authError != null) {
+                val errorMsg = authError
+                if (errorMsg != null) {
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
-                        text = authError!!,
+                        text = errorMsg,
                         color = MaterialTheme.colorScheme.error,
                         style = MaterialTheme.typography.bodySmall
                     )

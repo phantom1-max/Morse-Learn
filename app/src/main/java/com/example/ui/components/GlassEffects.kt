@@ -186,6 +186,7 @@ fun AmbientGlassBackdrop(modifier: Modifier = Modifier) {
     ) {
         val w = size.width
         val h = size.height
+        if (w <= 0f || h <= 0f) return@Canvas
 
         drawCircle(
             brush = Brush.radialGradient(

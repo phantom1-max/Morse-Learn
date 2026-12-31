@@ -80,12 +80,24 @@ jobs:
             echo "EOF"
           } >> "$GITHUB_OUTPUT"
 
-      - name: Restore debug keystore from repository
+      - name: Restore or generate CI debug keystore
         shell: bash
         run: |
           if [ -f debug.keystore.base64 ] && [ ! -f debug.keystore ]; then
             base64 -d debug.keystore.base64 > debug.keystore
           fi
+          if [ ! -f debug.keystore ]; then
+            keytool -genkeypair -v \
+              -keystore debug.keystore \
+              -storepass android \
+              -alias androiddebugkey \
+              -keypass android \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -dname "CN=Android Debug,O=Android,C=US"
+          fi
+          test -s debug.keystore
 
       - name: Decode release keystore (if secrets are configured)
         id: signing
@@ -115,7 +127,7 @@ jobs:
       - name: Build installable Debug APK (fallback when release keystore secrets are absent)
         if: steps.signing.outputs.has_release_signing != 'true'
         run: |
-          ./gradlew assembleDebug --no-daemon
+          ./gradlew testDebugUnitTest assembleDebug --no-daemon
 
       - name: Prepare release artifacts
         id: artifacts

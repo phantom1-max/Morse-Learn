@@ -9,7 +9,6 @@ import androidx.credentials.CustomCredential
 import androidx.credentials.GetCredentialRequest
 import androidx.credentials.exceptions.GetCredentialCancellationException
 import androidx.credentials.exceptions.GetCredentialException
-import com.example.R
 import com.google.android.libraries.identity.googleid.GetGoogleIdOption
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
@@ -60,11 +59,7 @@ class AuthManager(private val context: Context) {
         if (auth.currentUser != null) return
 
         val activity = context.findActivity() ?: return
-        val webClientId = try {
-            context.getString(R.string.default_web_client_id)
-        } catch (_: Exception) {
-            return
-        }
+        val webClientId = getWebClientId() ?: return
 
         try {
             val googleIdOption = GetGoogleIdOption.Builder()
@@ -96,9 +91,8 @@ class AuthManager(private val context: Context) {
             return
         }
 
-        val webClientId = try {
-            context.getString(R.string.default_web_client_id)
-        } catch (e: Exception) {
+        val webClientId = getWebClientId()
+        if (webClientId == null) {
             _authError.value = "Google Web Client ID missing in config"
             return
         }
@@ -129,6 +123,22 @@ class AuthManager(private val context: Context) {
         } finally {
             _isLoading.value = false
         }
+    }
+
+    /**
+     * The Google Services Gradle plugin generates this resource when a Firebase
+     * configuration file is present. Resolve it dynamically so builds without
+     * google-services.json can still compile; Google sign-in reports a clear
+     * configuration error at runtime in that case.
+     */
+    private fun getWebClientId(): String? {
+        val resourceId = context.resources.getIdentifier(
+            "default_web_client_id",
+            "string",
+            context.packageName
+        )
+        if (resourceId == 0) return null
+        return context.getString(resourceId).takeIf { it.isNotBlank() }
     }
 
     private suspend fun handleCredential(credential: Any) {

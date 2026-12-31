@@ -115,6 +115,9 @@ jobs:
             echo "Release signing secrets not set; will build an installable debug-signed APK instead."
           fi
 
+      - name: Run Android unit tests
+        run: ./gradlew testDebugUnitTest --no-daemon
+
       - name: Build signed Release APK & AAB
         if: steps.signing.outputs.has_release_signing == 'true'
         env:
@@ -127,7 +130,7 @@ jobs:
       - name: Build installable Debug APK (fallback when release keystore secrets are absent)
         if: steps.signing.outputs.has_release_signing != 'true'
         run: |
-          ./gradlew testDebugUnitTest assembleDebug --no-daemon
+          ./gradlew assembleDebug --no-daemon
 
       - name: Prepare release artifacts
         id: artifacts

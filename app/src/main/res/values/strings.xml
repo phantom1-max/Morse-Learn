@@ -1,0 +1,8 @@
+<resources>
+    <string name="app_name">Morse Learn</string>
+    <string name="lesson_close_description">Close Lesson</string>
+    <string name="lesson_exit_title">Wait, don\'t go!</string>
+    <string name="lesson_exit_message">If you leave now, your progress in this lesson will be lost.</string>
+    <string name="lesson_exit_keep_learning">KEEP LEARNING</string>
+    <string name="lesson_exit_confirm">END SESSION</string>
+</resources>

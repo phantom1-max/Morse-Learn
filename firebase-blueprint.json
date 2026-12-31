@@ -1,0 +1,120 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "User profile with Morse learning progress, settings, gems, and equipped costumes.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Unique auth UID of the user."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Display name of the learner."
+        },
+        "email": {
+          "type": "string",
+          "description": "Email address of the user."
+        },
+        "level": {
+          "type": "integer",
+          "description": "Current learner mastery level from 1 to 10."
+        },
+        "totalXp": {
+          "type": "integer",
+          "description": "Total experience points gained from lessons and quizzes."
+        },
+        "gems": {
+          "type": "integer",
+          "description": "Gems balance earned from completing lessons and quizzes to spend in the shop."
+        },
+        "equippedCostumeId": {
+          "type": "string",
+          "description": "ID of the currently equipped costume for Dash & Dot."
+        },
+        "unlockedCostumeIds": {
+          "type": "array",
+          "description": "List of costume IDs owned by the user."
+        },
+        "completedLessonIds": {
+          "type": "array",
+          "description": "List of completed lesson IDs."
+        },
+        "completedMissionIds": {
+          "type": "array",
+          "description": "List of completed story mission IDs."
+        },
+        "quizHighScore": {
+          "type": "integer",
+          "description": "Personal best score across quizzes."
+        },
+        "quizzesTaken": {
+          "type": "integer",
+          "description": "Count of quizzes completed."
+        },
+        "wpmSetting": {
+          "type": "integer",
+          "description": "Preferred words-per-minute audio speed setting."
+        },
+        "toneHzSetting": {
+          "type": "integer",
+          "description": "Audio tone frequency in Hertz (400-1000)."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the last update."
+        }
+      },
+      "required": ["userId", "displayName", "level", "totalXp", "completedLessonIds", "quizHighScore", "quizzesTaken"]
+    },
+    "QuizResult": {
+      "title": "QuizResult",
+      "description": "Record of a completed Morse decoding or keying quiz session.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Document ID."
+        },
+        "userId": {
+          "type": "string",
+          "description": "User UID who took the quiz."
+        },
+        "mode": {
+          "type": "string",
+          "description": "Quiz mode: receive, transmit, or speed."
+        },
+        "score": {
+          "type": "integer",
+          "description": "Number of correct answers."
+        },
+        "totalQuestions": {
+          "type": "integer",
+          "description": "Total number of questions in the quiz."
+        },
+        "accuracyPercentage": {
+          "type": "integer",
+          "description": "Percentage accuracy calculated."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the quiz was submitted."
+        }
+      },
+      "required": ["id", "userId", "mode", "score", "totalQuestions", "accuracyPercentage", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "User",
+      "description": "User progress and preferences documents keyed by user UID."
+    },
+    "/quiz_results/{resultId}": {
+      "schema": "QuizResult",
+      "description": "Historical quiz attempts by users."
+    }
+  }
+}

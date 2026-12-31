@@ -1,0 +1,62 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isValidTimestamp(val) {
+      return val is timestamp && val <= request.time;
+    }
+
+    function isValidUser(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.displayName is string && data.displayName.size() > 0 && data.displayName.size() <= 100 &&
+             (!('email' in data) || data.email is string) &&
+             data.level is int && data.level >= 1 && data.level <= 100 &&
+             data.totalXp is int && data.totalXp >= 0 &&
+             (!('gems' in data) || (data.gems is int && data.gems >= 0)) &&
+             (!('equippedCostumeId' in data) || data.equippedCostumeId is string) &&
+             (!('unlockedCostumeIds' in data) || data.unlockedCostumeIds is list) &&
+             data.completedLessonIds is list &&
+             (!('completedMissionIds' in data) || data.completedMissionIds is list) &&
+             data.quizHighScore is int && data.quizHighScore >= 0 &&
+             data.quizzesTaken is int && data.quizzesTaken >= 0 &&
+             (!('wpmSetting' in data) || (data.wpmSetting is int && data.wpmSetting >= 3 && data.wpmSetting <= 50)) &&
+             (!('toneHzSetting' in data) || (data.toneHzSetting is int && data.toneHzSetting >= 300 && data.toneHzSetting <= 1200)) &&
+             (!('currentStreak' in data) || (data.currentStreak is int && data.currentStreak >= 0)) &&
+             (!('longestStreak' in data) || (data.longestStreak is int && data.longestStreak >= 0)) &&
+             (!('lastStreakDate' in data) || data.lastStreakDate is string) &&
+             (!('streakHistoryDates' in data) || data.streakHistoryDates is list) &&
+             (!('updatedAt' in data) || isValidTimestamp(data.updatedAt));
+    }
+
+    function isValidQuizResult(data) {
+      return data.id is string && data.id.size() > 0 &&
+             data.userId is string && data.userId == request.auth.uid &&
+             data.mode is string && (data.mode == 'receive' || data.mode == 'transmit' || data.mode == 'speed') &&
+             data.score is int && data.score >= 0 &&
+             data.totalQuestions is int && data.totalQuestions > 0 &&
+             data.accuracyPercentage is int && data.accuracyPercentage >= 0 && data.accuracyPercentage <= 100 &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    match /users/{userId} {
+      allow read: if isOwner(userId);
+      allow create: if isOwner(userId) && isValidUser(request.resource.data);
+      allow update: if isOwner(userId) && isValidUser(request.resource.data);
+      allow delete: if isOwner(userId);
+    }
+
+    match /quiz_results/{resultId} {
+      allow read: if isAuthenticated() && resource.data.userId == request.auth.uid;
+      allow create: if isAuthenticated() && isValidQuizResult(request.resource.data);
+      allow update, delete: if false;
+    }
+  }
+}

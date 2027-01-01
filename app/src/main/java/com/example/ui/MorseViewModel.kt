@@ -5,6 +5,8 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.auth.AuthManager
 import com.example.data.FirestoreRepository
+import com.example.data.HeartsManager
+import com.example.data.HeartsState
 import com.example.data.Lesson
 import com.example.data.MorseLessonsData
 import com.example.data.QuizResult
@@ -16,6 +18,7 @@ import com.example.data.StreakRenewalEvent
 import com.example.data.UserProfile
 import com.example.morse.MorseEngine
 import com.example.morse.MorseTonePlayer
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -84,6 +87,21 @@ class MorseViewModel(application: Application) : AndroidViewModel(application) {
             StreakManager.evaluateDisplayState(_localProfile.value)
         )
 
+    // Live ticker (epoch ms) so the 3-hour heart refill countdown updates every second
+    private val _clockNowMillis = MutableStateFlow(System.currentTimeMillis())
+
+    // Derived live heart state (max 5, auto-refill every 3 hours)
+    val heartsState: StateFlow<HeartsState> = combine(
+        userProfile,
+        _clockNowMillis
+    ) { profile, now ->
+        HeartsManager.evaluateState(profile, now)
+    }.stateIn(
+        viewModelScope,
+        SharingStarted.Eagerly,
+        HeartsManager.evaluateState(_localProfile.value)
+    )
+
     private val _pendingStreakCelebration = MutableStateFlow<StreakRenewalEvent?>(null)
     val pendingStreakCelebration: StateFlow<StreakRenewalEvent?> = _pendingStreakCelebration.asStateFlow()
 
@@ -92,10 +110,29 @@ class MorseViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     init {
-        // Restore guest/cached daily streak immediately on launch
+        // Restore guest/cached daily streak and hearts immediately on launch
         _localProfile.value = runCatching {
-            StreakManager.mergeFromLocalPrefs(getApplication(), _localProfile.value)
+            val withStreak = StreakManager.mergeFromLocalPrefs(getApplication(), _localProfile.value)
+            HeartsManager.mergeFromLocalPrefs(getApplication(), withStreak)
         }.getOrDefault(_localProfile.value)
+
+        // Periodic heart refill timer check (only updates clock when hearts < MAX)
+        viewModelScope.launch {
+            while (true) {
+                delay(1000L)
+                val now = System.currentTimeMillis()
+                val current = _localProfile.value
+                if (current.hearts < HeartsManager.MAX_HEARTS) {
+                    _clockNowMillis.value = now
+                    val refilled = HeartsManager.applyAutoRefill(current, now)
+                    if (refilled.hearts != current.hearts || refilled.heartRefillStartMillis != current.heartRefillStartMillis) {
+                        _localProfile.value = refilled
+                        runCatching { HeartsManager.saveToLocalPrefs(getApplication(), refilled) }
+                        persistProfileIfSignedIn(refilled)
+                    }
+                }
+            }
+        }
 
         // Observe cloud profile when user signs in
         viewModelScope.launch {
@@ -104,10 +141,14 @@ class MorseViewModel(application: Application) : AndroidViewModel(application) {
                     firestoreRepo.observeUserProfile(user.uid).collect { cloudProfile ->
                         if (cloudProfile != null) {
                             val merged = runCatching {
-                                StreakManager.mergeFromLocalPrefs(getApplication(), cloudProfile)
+                                val withStreak = StreakManager.mergeFromLocalPrefs(getApplication(), cloudProfile)
+                                HeartsManager.mergeFromLocalPrefs(getApplication(), withStreak)
                             }.getOrDefault(cloudProfile)
                             _localProfile.value = merged
-                            runCatching { StreakManager.saveToLocalPrefs(getApplication(), merged) }
+                            runCatching {
+                                StreakManager.saveToLocalPrefs(getApplication(), merged)
+                                HeartsManager.saveToLocalPrefs(getApplication(), merged)
+                            }
                         } else {
                             // First time cloud user: initialize document with current local profile
                             val initialCloudProfile = _localProfile.value.copy(
@@ -161,6 +202,7 @@ class MorseViewModel(application: Application) : AndroidViewModel(application) {
             morseString = morseString,
             wpm = userProfile.value.wpmSetting,
             frequencyHz = userProfile.value.toneHzSetting,
+            enableVibration = userProfile.value.hapticsEnabled,
             onLampStateChanged = { lit -> _isLampLit.value = lit },
             onProgress = { index, _ -> _highlightedCharIndex.value = index },
             onComplete = {
@@ -179,6 +221,47 @@ class MorseViewModel(application: Application) : AndroidViewModel(application) {
         _highlightedCharIndex.value = -1
     }
 
+    fun playCorrectSound() {
+        morsePlayer.playCorrectSound(enableVibration = userProfile.value.hapticsEnabled)
+    }
+
+    fun playWrongSound() {
+        morsePlayer.playWrongSound(enableVibration = userProfile.value.hapticsEnabled)
+    }
+
+    fun playVictorySound() {
+        morsePlayer.playVictorySound(enableVibration = userProfile.value.hapticsEnabled)
+    }
+
+    fun loseHeart() {
+        val now = System.currentTimeMillis()
+        val updated = HeartsManager.loseHeart(_localProfile.value, now)
+        _localProfile.value = updated
+        _clockNowMillis.value = now
+        runCatching { HeartsManager.saveToLocalPrefs(getApplication(), updated) }
+        persistProfileIfSignedIn(updated)
+    }
+
+    fun onWrongAnswer() {
+        playWrongSound()
+        loseHeart()
+    }
+
+    fun onCorrectAnswer() {
+        playCorrectSound()
+    }
+
+    fun refillHeartsWithGems(): Boolean {
+        val now = System.currentTimeMillis()
+        val updated = HeartsManager.refillWithGems(_localProfile.value, nowMillis = now) ?: return false
+        _localProfile.value = updated
+        _clockNowMillis.value = now
+        runCatching { HeartsManager.saveToLocalPrefs(getApplication(), updated) }
+        persistProfileIfSignedIn(updated)
+        playCorrectSound()
+        return true
+    }
+
     fun completeLesson(lesson: Lesson) {
         val current = _localProfile.value
         val base = if (!current.completedLessonIds.contains(lesson.id)) {
@@ -192,7 +275,9 @@ class MorseViewModel(application: Application) : AndroidViewModel(application) {
         } else {
             current
         }
-        applyStreakAndPersist(base, sourceLabel = "Lesson")
+        val withHeart = HeartsManager.gainHeart(base, amount = 1)
+        applyStreakAndPersist(withHeart, sourceLabel = "Lesson")
+        playVictorySound()
     }
 
     fun completePathNode(node: com.example.data.PathNode) {
@@ -210,7 +295,9 @@ class MorseViewModel(application: Application) : AndroidViewModel(application) {
         } else {
             current
         }
-        applyStreakAndPersist(base, sourceLabel = "Lesson")
+        val withHeart = HeartsManager.gainHeart(base, amount = 1)
+        applyStreakAndPersist(withHeart, sourceLabel = "Lesson")
+        playVictorySound()
     }
 
     fun completeMission(mission: StoryMission) {
@@ -228,13 +315,18 @@ class MorseViewModel(application: Application) : AndroidViewModel(application) {
         } else {
             current
         }
-        applyStreakAndPersist(base, sourceLabel = "Story Mission")
+        val withHeart = HeartsManager.gainHeart(base, amount = 1)
+        applyStreakAndPersist(withHeart, sourceLabel = "Story Mission")
+        playVictorySound()
     }
 
     private fun applyStreakAndPersist(profile: UserProfile, sourceLabel: String) {
         val result = StreakManager.recordActivityCompletion(profile, sourceLabel)
         _localProfile.value = result.updatedProfile
-        StreakManager.saveToLocalPrefs(getApplication(), result.updatedProfile)
+        runCatching {
+            StreakManager.saveToLocalPrefs(getApplication(), result.updatedProfile)
+            HeartsManager.saveToLocalPrefs(getApplication(), result.updatedProfile)
+        }
         persistProfileIfSignedIn(result.updatedProfile)
         if (result.renewalEvent != null) {
             _pendingStreakCelebration.value = result.renewalEvent
@@ -315,6 +407,6 @@ class MorseViewModel(application: Application) : AndroidViewModel(application) {
 
     override fun onCleared() {
         super.onCleared()
-        morsePlayer.stop()
+        morsePlayer.release()
     }
 }

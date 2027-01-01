@@ -86,7 +86,7 @@ fun DuolingoNode(
     val iconColor = when (state) {
         NodeState.COMPLETED -> Color.White
         NodeState.ACTIVE -> Color.White
-        NodeState.LOCKED -> Color(0xFFAFAFAF)
+        NodeState.LOCKED -> Color(0xFF737373)
     }
 
     // Gentle floating animation for active start tooltip
@@ -125,7 +125,7 @@ fun DuolingoNode(
                             fontWeight = FontWeight.ExtraBold,
                             letterSpacing = 1.sp
                         ),
-                        color = baseThemeColor,
+                        color = baseThemeColor.readableAccent(isDark = false),
                         modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
                     )
                 }

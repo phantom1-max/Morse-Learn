@@ -69,21 +69,21 @@ fun GlassPillNavBar(
     val outerShape = RoundedCornerShape(36.dp)
     val innerPillShape = RoundedCornerShape(30.dp)
 
-    // Layered frosted glass palette tuned for both dark navy and light themes
+    // Translucent glass pill tinted with Duolingo Night Owl slate / crisp Snow
     val glassBaseBrush = if (isDark) {
         Brush.verticalGradient(
             colors = listOf(
-                Color(0xFF1F2C40).copy(alpha = 0.78f),
-                Color(0xFF121A27).copy(alpha = 0.68f),
-                Color(0xFF0E1420).copy(alpha = 0.74f)
+                Color(0xFF1F3038).copy(alpha = 0.86f),
+                Color(0xFF16242A).copy(alpha = 0.80f),
+                Color(0xFF131F24).copy(alpha = 0.84f)
             )
         )
     } else {
         Brush.verticalGradient(
             colors = listOf(
-                Color.White.copy(alpha = 0.80f),
-                Color(0xFFEAF0F7).copy(alpha = 0.68f),
-                Color.White.copy(alpha = 0.76f)
+                Color.White.copy(alpha = 0.88f),
+                Color(0xFFF3F8FB).copy(alpha = 0.82f),
+                Color.White.copy(alpha = 0.86f)
             )
         )
     }
@@ -91,15 +91,15 @@ fun GlassPillNavBar(
     val specularSheenBrush = if (isDark) {
         Brush.verticalGradient(
             colorStops = arrayOf(
-                0.0f to Color.White.copy(alpha = 0.19f),
-                0.38f to Color.White.copy(alpha = 0.04f),
+                0.0f to Color.White.copy(alpha = 0.14f),
+                0.38f to Color.White.copy(alpha = 0.03f),
                 1.0f to Color.Transparent
             )
         )
     } else {
         Brush.verticalGradient(
             colorStops = arrayOf(
-                0.0f to Color.White.copy(alpha = 0.62f),
+                0.0f to Color.White.copy(alpha = 0.65f),
                 0.42f to Color.White.copy(alpha = 0.12f),
                 1.0f to Color.Transparent
             )
@@ -109,18 +109,17 @@ fun GlassPillNavBar(
     val rimBorderBrush = if (isDark) {
         Brush.linearGradient(
             colors = listOf(
-                Color.White.copy(alpha = 0.38f),
-                Color.White.copy(alpha = 0.10f),
-                Color.White.copy(alpha = 0.06f),
-                Color(0xFF8CC5FF).copy(alpha = 0.24f)
+                Color(0xFF4A626D).copy(alpha = 0.72f),
+                Color.White.copy(alpha = 0.18f),
+                Color(0xFF1CB0F6).copy(alpha = 0.28f)
             )
         )
     } else {
         Brush.linearGradient(
             colors = listOf(
-                Color.White.copy(alpha = 0.92f),
-                Color(0xFF90A4AE).copy(alpha = 0.22f),
-                Color.White.copy(alpha = 0.80f)
+                Color(0xFFE5E5E5),
+                Color(0xFFCCCCCC).copy(alpha = 0.75f),
+                Color(0xFF1CB0F6).copy(alpha = 0.28f)
             )
         )
     }
@@ -128,37 +127,28 @@ fun GlassPillNavBar(
     val activeCapsuleBrush = if (isDark) {
         Brush.verticalGradient(
             colors = listOf(
-                Color.White.copy(alpha = 0.24f),
-                Color.White.copy(alpha = 0.11f)
+                Color(0xFF1CB0F6).copy(alpha = 0.28f),
+                Color(0xFF1899D6).copy(alpha = 0.18f)
             )
         )
     } else {
         Brush.verticalGradient(
             colors = listOf(
-                Color.White.copy(alpha = 0.88f),
-                Color(0xFFDCEBFF).copy(alpha = 0.72f)
+                Color(0xFFDDF4FF).copy(alpha = 0.94f),
+                Color(0xFFC9ECFF).copy(alpha = 0.86f)
             )
         )
     }
 
-    val activeCapsuleBorder = if (isDark) {
-        Brush.verticalGradient(
-            colors = listOf(
-                Color.White.copy(alpha = 0.36f),
-                Color.White.copy(alpha = 0.08f)
-            )
+    val activeCapsuleBorder = Brush.verticalGradient(
+        colors = listOf(
+            Color(0xFF1CB0F6).copy(alpha = if (isDark) 0.88f else 0.78f),
+            Color(0xFF1899D6).copy(alpha = if (isDark) 0.65f else 0.55f)
         )
-    } else {
-        Brush.verticalGradient(
-            colors = listOf(
-                Color.White.copy(alpha = 0.95f),
-                Color(0xFF90CAF9).copy(alpha = 0.40f)
-            )
-        )
-    }
+    )
 
-    val selectedContentColor = if (isDark) Color(0xFFFFFFFF) else Color(0xFF0A66D6)
-    val unselectedContentColor = if (isDark) Color.White.copy(alpha = 0.64f) else Color(0xFF334155).copy(alpha = 0.72f)
+    val selectedContentColor = if (isDark) Color(0xFF6DD5FF) else Color(0xFF0B74B8)
+    val unselectedContentColor = if (isDark) Color(0xFFAFBAC0) else Color(0xFF6B6B6B)
 
     Box(
         modifier = modifier
@@ -296,7 +286,7 @@ fun GlassPillNavBar(
                                 color = tint,
                                 fontSize = 10.sp,
                                 lineHeight = 12.sp,
-                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                fontWeight = if (isSelected) FontWeight.Black else FontWeight.ExtraBold,
                                 maxLines = 1,
                                 softWrap = false,
                                 overflow = TextOverflow.Ellipsis

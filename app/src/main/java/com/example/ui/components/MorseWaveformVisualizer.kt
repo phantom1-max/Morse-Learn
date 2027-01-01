@@ -165,7 +165,7 @@ fun MorseWaveformVisualizer(
                                 fontWeight = FontWeight.ExtraBold,
                                 letterSpacing = 1.sp
                             ),
-                            color = if (isToneActive || isPlaying) activeAccent else MaterialTheme.colorScheme.onSurfaceVariant
+                            color = if (isToneActive || isPlaying) activeAccent.readableAccent(isDark) else MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
 
@@ -174,7 +174,9 @@ fun MorseWaveformVisualizer(
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Black,
                         letterSpacing = 0.8.sp,
-                        color = if (isToneActive) Color(0xFF38BDF8) else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f)
+                        color = if (isToneActive) {
+                            if (isDark) Color(0xFF7DD3FC) else Color(0xFF0369A1)
+                        } else MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
                 Spacer(modifier = Modifier.height(6.dp))

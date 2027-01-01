@@ -93,6 +93,8 @@ class FirestoreRepository(context: Context) {
                 "longestStreak" to profile.longestStreak,
                 "lastStreakDate" to profile.lastStreakDate,
                 "streakHistoryDates" to profile.streakHistoryDates,
+                "hearts" to profile.hearts,
+                "heartRefillStartMillis" to profile.heartRefillStartMillis,
                 "updatedAt" to FieldValue.serverTimestamp()
             )
 

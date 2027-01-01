@@ -25,8 +25,41 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+
+/**
+ * Ensures an accent color remains crisply legible as text/icon against dark navy or light glass.
+ */
+fun Color.readableAccent(isDark: Boolean): Color {
+    val lum = luminance()
+    return if (isDark) {
+        if (lum < 0.36f) lerp(this, Color.White, 0.45f) else this
+    } else {
+        if (lum > 0.24f) lerp(this, Color(0xFF0F172A), 0.52f) else this
+    }
+}
+
+/**
+ * Deepens bright banner/button fills so white foreground text has strong contrast.
+ */
+fun Color.deepenForWhiteText(): Color {
+    val lum = luminance()
+    return when {
+        lum > 0.45f -> lerp(this, Color(0xFF0F172A), 0.46f)
+        lum > 0.28f -> lerp(this, Color(0xFF0F172A), 0.32f)
+        else -> this
+    }
+}
+
+/**
+ * Picks dark ink on bright fills or crisp white on darker fills.
+ */
+fun Color.readableContentColor(): Color {
+    return if (luminance() > 0.42f) Color(0xFF0F172A) else Color.White
+}
 
 /**
  * Applies a layered iPhone-style frosted/liquid glass surface with
@@ -44,25 +77,32 @@ fun Modifier.liquidGlass(
 
     val baseBrush = if (tintColor != null) {
         Brush.verticalGradient(
-            colors = listOf(
-                tintColor.copy(alpha = (0.34f * glassAlpha).coerceIn(0f, 1f)),
-                tintColor.copy(alpha = (0.18f * glassAlpha).coerceIn(0f, 1f))
-            )
+            colors = if (isDark) {
+                listOf(
+                    lerp(Color(0xFF1A2538), tintColor, 0.28f).copy(alpha = (0.76f * glassAlpha).coerceIn(0f, 0.96f)),
+                    lerp(Color(0xFF101826), tintColor, 0.16f).copy(alpha = (0.68f * glassAlpha).coerceIn(0f, 0.94f))
+                )
+            } else {
+                listOf(
+                    lerp(Color.White, tintColor, 0.18f).copy(alpha = (0.88f * glassAlpha).coerceIn(0f, 0.97f)),
+                    lerp(Color(0xFFF1F5FB), tintColor, 0.12f).copy(alpha = (0.80f * glassAlpha).coerceIn(0f, 0.95f))
+                )
+            }
         )
     } else if (isDark) {
         Brush.verticalGradient(
             colors = listOf(
-                Color(0xFF25344B).copy(alpha = (0.58f * glassAlpha).coerceIn(0f, 1f)),
-                Color(0xFF141D2C).copy(alpha = (0.44f * glassAlpha).coerceIn(0f, 1f)),
-                Color(0xFF0E1522).copy(alpha = (0.52f * glassAlpha).coerceIn(0f, 1f))
+                Color(0xFF223147).copy(alpha = (0.72f * glassAlpha).coerceIn(0f, 0.96f)),
+                Color(0xFF141D2C).copy(alpha = (0.62f * glassAlpha).coerceIn(0f, 0.94f)),
+                Color(0xFF0E1522).copy(alpha = (0.68f * glassAlpha).coerceIn(0f, 0.95f))
             )
         )
     } else {
         Brush.verticalGradient(
             colors = listOf(
-                Color.White.copy(alpha = (0.76f * glassAlpha).coerceIn(0f, 1f)),
-                Color(0xFFEBF2FA).copy(alpha = (0.58f * glassAlpha).coerceIn(0f, 1f)),
-                Color.White.copy(alpha = (0.68f * glassAlpha).coerceIn(0f, 1f))
+                Color.White.copy(alpha = (0.88f * glassAlpha).coerceIn(0f, 0.97f)),
+                Color(0xFFEBF2FA).copy(alpha = (0.76f * glassAlpha).coerceIn(0f, 0.95f)),
+                Color.White.copy(alpha = (0.84f * glassAlpha).coerceIn(0f, 0.96f))
             )
         )
     }
@@ -173,11 +213,11 @@ fun GlassCard(
 @Composable
 fun AmbientGlassBackdrop(modifier: Modifier = Modifier) {
     val isDark = isSystemInDarkTheme()
-    val baseBg = if (isDark) Color(0xFF0A0F18) else Color(0xFFF1F5FB)
-    val orb1 = if (isDark) Color(0xFF1CB0F6).copy(alpha = 0.14f) else Color(0xFF38BDF8).copy(alpha = 0.18f)
-    val orb2 = if (isDark) Color(0xFF58CC02).copy(alpha = 0.10f) else Color(0xFF4ADE80).copy(alpha = 0.14f)
-    val orb3 = if (isDark) Color(0xFF6366F1).copy(alpha = 0.13f) else Color(0xFF818CF8).copy(alpha = 0.16f)
-    val orb4 = if (isDark) Color(0xFFFF9600).copy(alpha = 0.08f) else Color(0xFFFBBF24).copy(alpha = 0.12f)
+    val baseBg = if (isDark) Color(0xFF131F24) else Color(0xFFFFFFFF)
+    val orb1 = if (isDark) Color(0xFF1CB0F6).copy(alpha = 0.08f) else Color(0xFF1CB0F6).copy(alpha = 0.07f)
+    val orb2 = if (isDark) Color(0xFF58CC02).copy(alpha = 0.07f) else Color(0xFF58CC02).copy(alpha = 0.06f)
+    val orb3 = if (isDark) Color(0xFFCE82FF).copy(alpha = 0.06f) else Color(0xFFCE82FF).copy(alpha = 0.05f)
+    val orb4 = if (isDark) Color(0xFFFFC800).copy(alpha = 0.05f) else Color(0xFFFFC800).copy(alpha = 0.05f)
 
     Canvas(
         modifier = modifier

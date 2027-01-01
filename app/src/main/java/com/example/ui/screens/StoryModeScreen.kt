@@ -1,12 +1,15 @@
 package com.example.ui.screens
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -31,18 +34,11 @@ import androidx.compose.material.icons.filled.Radio
 import androidx.compose.material.icons.filled.Send
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material3.Badge
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -56,38 +52,66 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.StoryMission
 import com.example.data.StoryMissionsData
-import com.example.morse.MorseEngine
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import com.example.ui.MorseViewModel
-import com.example.ui.components.GlassCard
+import com.example.ui.components.DuoBadge
+import com.example.ui.components.DuoButton
+import com.example.ui.components.DuoCard
+import com.example.ui.components.DuoOutlinedButton
+import com.example.ui.components.DuoProgressBar
+import com.example.ui.components.DuoSectionHeader
 import com.example.ui.components.SignalLamp
 import com.example.ui.components.TelegraphKey
-import com.example.ui.components.bouncyPressScale
+import com.example.ui.components.duoLipColor
+import com.example.ui.theme.DuoBlue
+import com.example.ui.theme.DuoBlueLip
+import com.example.ui.theme.DuoDarkBorder
+import com.example.ui.theme.DuoDarkSurfaceVariant
+import com.example.ui.theme.DuoGold
+import com.example.ui.theme.DuoGreen
+import com.example.ui.theme.DuoGreenLip
+import com.example.ui.theme.DuoGreenSoftDark
+import com.example.ui.theme.DuoGreenSoftLight
+import com.example.ui.theme.DuoLightBorder
+import com.example.ui.theme.DuoLightSurfaceVariant
+import com.example.ui.theme.DuoOrange
+import com.example.ui.theme.DuoPurple
+import com.example.ui.theme.DuoPurpleLip
+import com.example.ui.theme.DuoRed
+import com.example.ui.theme.DuoRedLip
+import com.example.ui.theme.JetBrainsMonoFontFamily
 
 @Composable
 fun StoryModeScreen(viewModel: MorseViewModel) {
     val userProfile by viewModel.userProfile.collectAsState()
     var selectedMission by remember { mutableStateOf<StoryMission?>(null) }
 
-    if (selectedMission == null) {
+    val activeMission = selectedMission
+    if (activeMission == null) {
         MissionSelectionList(
             missions = StoryMissionsData.MISSIONS,
             completedMissionIds = userProfile.completedMissionIds,
             onSelectMission = { selectedMission = it }
         )
     } else {
+        BackHandler {
+            viewModel.stopAudio()
+            selectedMission = null
+        }
         MissionPlaythrough(
-            mission = selectedMission!!,
+            mission = activeMission,
             viewModel = viewModel,
-            onBack = { selectedMission = null },
+            onBack = {
+                viewModel.stopAudio()
+                selectedMission = null
+            },
             onMissionComplete = {
-                viewModel.completeMission(selectedMission!!)
+                viewModel.completeMission(activeMission)
             }
         )
     }
@@ -99,75 +123,109 @@ private fun MissionSelectionList(
     completedMissionIds: List<String>,
     onSelectMission: (StoryMission) -> Unit
 ) {
+    val isDark = isSystemInDarkTheme()
+    val heroFace = Color(0xFF7B42BC)
+
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
-            .padding(16.dp)
+            .padding(horizontal = 16.dp)
             .testTag("story_mission_list"),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item {
-            GlassCard(
+            Spacer(modifier = Modifier.height(8.dp))
+            DuoCard(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(24.dp),
-                tintColor = Color(0xFF3949AB),
-                glassAlpha = 0.78f
+                shape = RoundedCornerShape(22.dp),
+                containerColor = heroFace,
+                borderColor = heroFace,
+                lipColor = duoLipColor(heroFace),
+                borderWidth = 0.dp,
+                lipHeight = 5.dp
             ) {
                 Column(modifier = Modifier.padding(20.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            Icons.Default.Radio,
-                            contentDescription = null,
-                            tint = Color(0xFF93C5FD),
-                            modifier = Modifier.size(28.dp)
-                        )
-                        Spacer(modifier = Modifier.width(10.dp))
-                        Text(
-                            text = "SOS EMERGENCY RESCUE",
-                            style = MaterialTheme.typography.titleMedium.copy(
-                                fontWeight = FontWeight.Black,
-                                letterSpacing = 1.sp
-                            ),
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
+                        Box(
+                            modifier = Modifier
+                                .size(44.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(Color.White.copy(alpha = 0.22f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                Icons.Default.Radio,
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(26.dp)
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column {
+                            Text(
+                                text = "SOS STORIES",
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontWeight = FontWeight.Black,
+                                    letterSpacing = 1.sp
+                                ),
+                                color = Color.White.copy(alpha = 0.88f)
+                            )
+                            Text(
+                                text = "Emergency Rescue Dispatch",
+                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Black),
+                                color = Color.White
+                            )
+                        }
                     }
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(10.dp))
                     Text(
-                        text = "Intercept real-time Morse distress calls from stranded vessels, trapped explorers, and damaged outposts. Decode transmissions and key back survival commands to save lives!",
+                        text = "Decode live Morse distress calls and key back rescue replies to earn XP, 30 gems, and +1 heart!",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.82f)
+                        color = Color.White.copy(alpha = 0.94f)
                     )
                 }
             }
         }
 
         item {
-            Text(
-                text = "Emergency Dispatch Scenarios",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold
+            DuoSectionHeader(
+                title = "Mission Chapters",
+                trailing = {
+                    DuoBadge(
+                        text = "${completedMissionIds.size}/${missions.size}",
+                        backgroundColor = DuoGreen,
+                        contentColor = Color.White
+                    )
+                }
             )
         }
 
         items(missions) { mission ->
             val isCompleted = completedMissionIds.contains(mission.id)
-            val isLocked = mission.chapter > 1 && !completedMissionIds.contains(missions[mission.chapter - 2].id)
-            val missionInteraction = remember { MutableInteractionSource() }
+            val previousMission = missions.getOrNull(mission.chapter - 2)
+            val isLocked = mission.chapter > 1 && previousMission != null && !completedMissionIds.contains(previousMission.id)
+            val badgeFace = when {
+                isCompleted -> DuoGreen
+                isLocked -> if (isDark) Color(0xFF2B3B42) else Color(0xFFE5E5E5)
+                mission.urgencyLevel == "Critical" -> DuoRed
+                else -> DuoOrange
+            }
 
-            GlassCard(
+            DuoCard(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .bouncyPressScale(missionInteraction, pressedScale = 0.96f)
-                    .clickable(
-                        interactionSource = missionInteraction,
-                        indication = null,
-                        enabled = !isLocked
-                    ) { onSelectMission(mission) }
                     .testTag("mission_card_${mission.id}"),
                 shape = RoundedCornerShape(20.dp),
-                tintColor = if (isCompleted) Color(0xFF2E7D32) else null,
-                accentBorderColor = if (isCompleted) Color(0xFF4ADE80) else null,
-                glassAlpha = if (isLocked) 0.50f else 1f
+                containerColor = if (isCompleted) {
+                    if (isDark) DuoGreenSoftDark else DuoGreenSoftLight
+                } else null,
+                borderColor = when {
+                    isCompleted -> DuoGreen
+                    !isLocked && mission.urgencyLevel == "Critical" -> DuoRed.copy(alpha = 0.65f)
+                    else -> null
+                },
+                lipColor = if (isCompleted) DuoGreenLip else null,
+                onClick = if (!isLocked) { { onSelectMission(mission) } } else null
             ) {
                 Row(
                     modifier = Modifier
@@ -177,67 +235,61 @@ private fun MissionSelectionList(
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(52.dp)
+                            .size(54.dp)
                             .clip(CircleShape)
-                            .background(
-                                if (isCompleted) Color(0xFF2E7D32)
-                                else if (isLocked) MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.2f)
-                                else MaterialTheme.colorScheme.errorContainer
-                            ),
+                            .background(badgeFace),
                         contentAlignment = Alignment.Center
                     ) {
-                        if (isCompleted) {
-                            Icon(Icons.Default.CheckCircle, contentDescription = "Completed", tint = Color.White)
-                        } else if (isLocked) {
-                            Icon(Icons.Default.Lock, contentDescription = "Locked", tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                        } else {
-                            Icon(Icons.Default.Warning, contentDescription = "Distress", tint = MaterialTheme.colorScheme.onErrorContainer)
+                        when {
+                            isCompleted -> Icon(Icons.Default.CheckCircle, contentDescription = "Completed", tint = Color.White, modifier = Modifier.size(28.dp))
+                            isLocked -> Icon(Icons.Default.Lock, contentDescription = "Locked", tint = if (isDark) Color(0xFF7B8E97) else Color(0xFF8C8C8C), modifier = Modifier.size(24.dp))
+                            else -> Icon(Icons.Default.Warning, contentDescription = "Distress", tint = Color.White, modifier = Modifier.size(26.dp))
                         }
                     }
 
-                    Spacer(modifier = Modifier.width(16.dp))
+                    Spacer(modifier = Modifier.width(14.dp))
 
                     Column(modifier = Modifier.weight(1f)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
                             Text(
-                                text = "CHAPTER ${mission.chapter}",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.primary,
-                                fontWeight = FontWeight.Bold
+                                text = "CH ${mission.chapter}",
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Black),
+                                color = MaterialTheme.colorScheme.primary
                             )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Surface(
-                                shape = RoundedCornerShape(4.dp),
-                                color = if (mission.urgencyLevel == "Critical") MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.tertiaryContainer
-                            ) {
-                                Text(
-                                    text = mission.urgencyLevel.uppercase(),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = if (mission.urgencyLevel == "Critical") MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onTertiaryContainer,
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                )
-                            }
+                            DuoBadge(
+                                text = mission.urgencyLevel,
+                                backgroundColor = if (mission.urgencyLevel == "Critical") DuoRed else DuoOrange,
+                                contentColor = Color.White
+                            )
                         }
-
+                        Spacer(modifier = Modifier.height(3.dp))
                         Text(
                             text = mission.title,
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Black)
                         )
-
                         Text(
                             text = "${mission.characterName} • ${mission.location}",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                    }
 
-                    if (!isLocked && !isCompleted) {
-                        Button(
-                            onClick = { onSelectMission(mission) },
-                            modifier = Modifier.testTag("respond_button_${mission.id}")
-                        ) {
-                            Text("Respond")
+                        if (!isLocked && !isCompleted) {
+                            Spacer(modifier = Modifier.height(10.dp))
+                            DuoButton(
+                                onClick = { onSelectMission(mission) },
+                                containerColor = DuoBlue,
+                                lipColor = DuoBlueLip,
+                                height = 40.dp,
+                                lipHeight = 3.dp,
+                                cornerRadius = 12.dp,
+                                contentPadding = PaddingValues(horizontal = 16.dp),
+                                modifier = Modifier.testTag("respond_button_${mission.id}")
+                            ) {
+                                Text("RESPOND", fontSize = 13.sp, fontWeight = FontWeight.Black, letterSpacing = 0.6.sp)
+                            }
                         }
                     }
                 }
@@ -245,7 +297,7 @@ private fun MissionSelectionList(
         }
 
         item {
-            Spacer(modifier = Modifier.height(104.dp))
+            Spacer(modifier = Modifier.height(108.dp))
         }
     }
 }
@@ -257,7 +309,8 @@ private fun MissionPlaythrough(
     onBack: () -> Unit,
     onMissionComplete: () -> Unit
 ) {
-    var stage by remember { mutableIntStateOf(1) } // 1 = Receive & Decode, 2 = Key Reply, 3 = Debrief Success
+    val isDark = isSystemInDarkTheme()
+    var stage by remember { mutableIntStateOf(1) }
     var decodedInput by remember { mutableStateOf("") }
     var decodeError by remember { mutableStateOf<String?>(null) }
     var showHint by remember { mutableStateOf(false) }
@@ -273,55 +326,50 @@ private fun MissionPlaythrough(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(16.dp)
+            .padding(horizontal = 16.dp)
             .testTag("mission_playthrough_screen")
     ) {
-        // Back bar & Mission header
+        // Duolingo Story Top Progress Bar
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             IconButton(onClick = onBack) {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back to missions")
             }
-            Column {
-                Text(
-                    text = "CHAPTER ${mission.chapter}: ${mission.title}",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
-                )
-                Text(
-                    text = "${mission.characterName} (${mission.characterRole})",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.primary
-                )
-            }
+            DuoProgressBar(
+                progress = stage / 3f,
+                fillColor = DuoPurple,
+                height = 14.dp,
+                modifier = Modifier.weight(1f)
+            )
+            Spacer(modifier = Modifier.width(12.dp))
+            DuoBadge(
+                text = "CH ${mission.chapter}",
+                backgroundColor = DuoPurple,
+                contentColor = Color.White
+            )
         }
 
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(8.dp))
 
-        // Scenario Briefing Card
-        Card(
+        // Briefing DuoCard
+        DuoCard(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(16.dp),
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
-            )
+            containerColor = if (isDark) DuoDarkSurfaceVariant else DuoLightSurfaceVariant,
+            borderColor = DuoRed.copy(alpha = 0.55f),
+            lipHeight = 4.dp
         ) {
             Column(modifier = Modifier.padding(16.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        Icons.Default.Warning,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.size(20.dp)
-                    )
+                    Icon(Icons.Default.Warning, contentDescription = null, tint = DuoRed, modifier = Modifier.size(20.dp))
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = "INCIDENT BRIEFING • ${mission.location}",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.error,
-                        fontWeight = FontWeight.Bold
+                        text = "${mission.title.uppercase()} • ${mission.location}",
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Black, letterSpacing = 0.6.sp),
+                        color = DuoRed
                     )
                 }
                 Spacer(modifier = Modifier.height(6.dp))
@@ -332,202 +380,192 @@ private fun MissionPlaythrough(
             }
         }
 
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(14.dp))
 
         if (stage == 1) {
-            // STAGE 1: RECEIVE & DECODE INCOMING SOS
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(20.dp)
-            ) {
+            DuoCard(modifier = Modifier.fillMaxWidth(), lipHeight = 5.dp) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(16.dp),
+                        .padding(18.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Text(
-                        text = "INCOMING OPTICAL & RADIO TRANSMISSION",
-                        style = MaterialTheme.typography.labelMedium.copy(
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = 1.sp
-                        ),
+                        text = "DECODE INCOMING SOS",
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Black, letterSpacing = 1.sp),
                         color = MaterialTheme.colorScheme.primary
                     )
-
                     Spacer(modifier = Modifier.height(12.dp))
-
                     SignalLamp(
                         isLit = isLampLit,
-                        size = 100.dp,
-                        label = if (isPlaying) "INTERCEPTING SOS SIGNAL" else "SIGNAL READY"
+                        size = 96.dp,
+                        label = if (isPlaying) "INTERCEPTING SOS" else "SIGNAL READY"
                     )
-
                     Spacer(modifier = Modifier.height(12.dp))
-
-                    // Raw Morse code visualization
-                    Surface(
+                    Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(8.dp)),
-                        color = MaterialTheme.colorScheme.surface
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(if (isDark) Color(0xFF131F24) else Color(0xFFF7F7F7))
+                            .border(2.dp, if (isDark) DuoDarkBorder else DuoLightBorder, RoundedCornerShape(14.dp))
+                            .padding(14.dp),
+                        contentAlignment = Alignment.Center
                     ) {
                         Text(
                             text = mission.incomingMorse,
                             style = MaterialTheme.typography.titleMedium.copy(
-                                fontFamily = FontFamily.Monospace,
+                                fontFamily = JetBrainsMonoFontFamily,
                                 letterSpacing = 2.sp,
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.ExtraBold
                             ),
-                            color = MaterialTheme.colorScheme.tertiary,
-                            modifier = Modifier.padding(12.dp)
+                            color = MaterialTheme.colorScheme.primary,
+                            textAlign = TextAlign.Center
                         )
                     }
 
-                    Spacer(modifier = Modifier.height(12.dp))
+                    Spacer(modifier = Modifier.height(14.dp))
 
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(
-                            onClick = {
-                                if (isPlaying) {
-                                    viewModel.stopAudio()
-                                } else {
-                                    viewModel.playMorseString(mission.incomingMorse)
-                                }
-                            },
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = if (isPlaying) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
-                            ),
-                            modifier = Modifier.testTag("play_sos_button")
-                        ) {
-                            Icon(if (isPlaying) Icons.Default.Stop else Icons.Default.PlayArrow, contentDescription = null)
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(if (isPlaying) "Stop Signal" else "Play Signal Tones & Flash")
-                        }
+                    DuoButton(
+                        onClick = {
+                            if (isPlaying) viewModel.stopAudio()
+                            else viewModel.playMorseString(mission.incomingMorse)
+                        },
+                        containerColor = if (isPlaying) DuoRed else DuoBlue,
+                        lipColor = if (isPlaying) DuoRedLip else DuoBlueLip,
+                        height = 50.dp,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("play_sos_button")
+                    ) {
+                        Icon(if (isPlaying) Icons.Default.Stop else Icons.Default.PlayArrow, contentDescription = null)
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(if (isPlaying) "STOP SIGNAL" else "PLAY SIGNAL & FLASH", fontWeight = FontWeight.Black)
                     }
 
-                    Spacer(modifier = Modifier.height(12.dp))
+                    Spacer(modifier = Modifier.height(10.dp))
 
-                    // Hint toggle
-                    OutlinedButton(
+                    DuoOutlinedButton(
                         onClick = { showHint = !showHint },
+                        height = 46.dp,
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Icon(Icons.Default.HelpOutline, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Icon(Icons.Default.HelpOutline, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text(if (showHint) "Hide Translation Hint" else "Need a Hint?")
+                        Text(if (showHint) "HIDE HINT" else "NEED A HINT?", fontWeight = FontWeight.Black)
                     }
 
                     AnimatedVisibility(visible = showHint) {
-                        Surface(
+                        Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(top = 8.dp),
-                            shape = RoundedCornerShape(8.dp),
-                            color = MaterialTheme.colorScheme.secondaryContainer
+                                .padding(top = 10.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(DuoGold.copy(alpha = if (isDark) 0.16f else 0.22f))
+                                .border(2.dp, DuoGold, RoundedCornerShape(14.dp))
+                                .padding(12.dp)
                         ) {
                             Text(
                                 text = mission.incomingAudioHint,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                modifier = Modifier.padding(10.dp)
+                                style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold),
+                                color = MaterialTheme.colorScheme.onSurface
                             )
                         }
                     }
 
                     Spacer(modifier = Modifier.height(16.dp))
 
-                    // User Transcript Input
                     OutlinedTextField(
                         value = decodedInput,
                         onValueChange = {
                             decodedInput = it.uppercase()
                             decodeError = null
                         },
-                        label = { Text("Enter decoded distress message") },
-                        placeholder = { Text("e.g. SOS...") },
+                        label = { Text("Type decoded distress message") },
+                        placeholder = { Text("e.g. SOS") },
+                        singleLine = true,
+                        shape = RoundedCornerShape(16.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = DuoBlue,
+                            unfocusedBorderColor = if (isDark) DuoDarkBorder else DuoLightBorder
+                        ),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .testTag("decode_input_field"),
-                        singleLine = true,
-                        shape = RoundedCornerShape(12.dp)
+                            .testTag("decode_input_field")
                     )
 
-                    if (decodeError != null) {
-                        Spacer(modifier = Modifier.height(4.dp))
+                    decodeError?.let { errorText ->
+                        Spacer(modifier = Modifier.height(6.dp))
                         Text(
-                            text = decodeError!!,
+                            text = errorText,
                             color = MaterialTheme.colorScheme.error,
-                            style = MaterialTheme.typography.bodySmall
+                            style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold)
                         )
                     }
 
                     Spacer(modifier = Modifier.height(16.dp))
 
-                    Button(
+                    DuoButton(
                         onClick = {
                             if (decodedInput.trim().equals(mission.incomingTranscript.trim(), ignoreCase = true)) {
                                 viewModel.stopAudio()
+                                viewModel.onCorrectAnswer()
                                 stage = 2
                             } else {
-                                decodeError = "Transmission decipher incorrect. Check the Morse dots and dashes."
+                                viewModel.onWrongAnswer()
+                                decodeError = "Transmission incorrect. Check the dots & dashes. (-1 heart)"
                             }
                         },
+                        containerColor = DuoGreen,
+                        lipColor = DuoGreenLip,
+                        height = 52.dp,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(48.dp)
                             .testTag("verify_transcript_button")
                     ) {
-                        Text("Confirm Decoded SOS")
+                        Text("CHECK DECODED SOS", fontWeight = FontWeight.Black, letterSpacing = 0.6.sp)
                     }
                 }
             }
         } else if (stage == 2) {
-            // STAGE 2: TRANSMIT RESCUE REPLY VIA TELEGRAPH KEY
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surface
-                )
-            ) {
+            DuoCard(modifier = Modifier.fillMaxWidth(), lipHeight = 5.dp) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(16.dp)
+                        .padding(18.dp)
                 ) {
-                    Surface(
-                        color = MaterialTheme.colorScheme.primaryContainer,
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.fillMaxWidth()
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(DuoBlue.copy(alpha = if (isDark) 0.16f else 0.12f))
+                            .border(2.dp, DuoBlue, RoundedCornerShape(16.dp))
+                            .padding(14.dp)
                     ) {
-                        Column(modifier = Modifier.padding(14.dp)) {
+                        Column {
                             Text(
-                                text = "TWO-WAY MORSE RESPONSE REQUIRED",
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                color = MaterialTheme.colorScheme.onPrimaryContainer
+                                text = "TWO-WAY RESCUE REPLY",
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Black),
+                                color = MaterialTheme.colorScheme.primary
                             )
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(
                                 text = mission.replyPrompt,
-                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-                                color = MaterialTheme.colorScheme.onPrimaryContainer
+                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold)
                             )
                             Spacer(modifier = Modifier.height(6.dp))
                             Text(
-                                text = "Target Transmission: \"${mission.expectedReplyText}\" (${mission.expectedReplyMorse})",
+                                text = "Send: \"${mission.expectedReplyText}\" (${mission.expectedReplyMorse})",
                                 style = MaterialTheme.typography.bodySmall.copy(
-                                    fontFamily = FontFamily.Monospace,
-                                    fontWeight = FontWeight.Bold
+                                    fontFamily = JetBrainsMonoFontFamily,
+                                    fontWeight = FontWeight.ExtraBold
                                 ),
                                 color = MaterialTheme.colorScheme.primary
                             )
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(16.dp))
+                    Spacer(modifier = Modifier.height(14.dp))
 
-                    // Telegraph key for keyed transmission
                     TelegraphKey(
                         morsePlayer = viewModel.morsePlayer,
                         frequencyHz = userProfile.toneHzSetting,
@@ -540,53 +578,53 @@ private fun MissionPlaythrough(
                         }
                     )
 
-                    Spacer(modifier = Modifier.height(16.dp))
+                    Spacer(modifier = Modifier.height(14.dp))
 
-                    // Direct Send / Transmit Confirmation Button
-                    Button(
+                    DuoButton(
                         onClick = {
                             viewModel.stopAudio()
                             stage = 3
                             onMissionComplete()
                         },
                         enabled = replyMatchSuccess || userReplyKeyed.trim().equals(mission.expectedReplyText.trim(), ignoreCase = true),
+                        containerColor = DuoGreen,
+                        lipColor = DuoGreenLip,
+                        height = 52.dp,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(52.dp)
-                            .testTag("send_reply_button"),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.primary
-                        )
+                            .testTag("send_reply_button")
                     ) {
-                        Icon(Icons.Default.Send, contentDescription = null)
+                        Icon(Icons.Default.Send, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = if (replyMatchSuccess) "Transmit Signal to ${mission.characterName}!" else "Key \"${mission.expectedReplyText}\" above to send"
+                            text = if (replyMatchSuccess) "TRANSMIT REPLY" else "KEY \"${mission.expectedReplyText}\" FIRST",
+                            fontWeight = FontWeight.Black
                         )
                     }
 
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(10.dp))
 
-                    // Auto-fill assist for learners
-                    FilledTonalButton(
+                    DuoOutlinedButton(
                         onClick = {
                             replyMatchSuccess = true
                             userReplyKeyed = mission.expectedReplyText
                         },
+                        accentColor = DuoPurple,
+                        height = 46.dp,
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text("Auto-Key Assist (\"${mission.expectedReplyText}\")")
+                        Text("AUTO-KEY ASSIST (\"${mission.expectedReplyText}\")", fontWeight = FontWeight.Black, fontSize = 13.sp)
                     }
                 }
             }
         } else {
-            // STAGE 3: MISSION DEBRIEF & RESCUE SUCCESS
-            Card(
+            DuoCard(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = Color(0xFF1B5E20)
-                )
+                containerColor = DuoGreen,
+                borderColor = DuoGreen,
+                lipColor = DuoGreenLip,
+                borderWidth = 0.dp,
+                lipHeight = 6.dp
             ) {
                 Column(
                     modifier = Modifier
@@ -598,65 +636,49 @@ private fun MissionPlaythrough(
                         Icons.Default.CheckCircle,
                         contentDescription = "Success",
                         tint = Color.White,
-                        modifier = Modifier.size(64.dp)
+                        modifier = Modifier.size(68.dp)
                     )
-
-                    Spacer(modifier = Modifier.height(12.dp))
-
+                    Spacer(modifier = Modifier.height(10.dp))
                     Text(
                         text = "RESCUE CONFIRMED!",
                         style = MaterialTheme.typography.headlineMedium.copy(
                             fontWeight = FontWeight.Black,
-                            letterSpacing = 1.sp
+                            letterSpacing = 0.6.sp
                         ),
-                        color = Color.White
+                        color = Color.White,
+                        textAlign = TextAlign.Center
                     )
-
                     Spacer(modifier = Modifier.height(8.dp))
-
                     Text(
                         text = mission.outcomeSuccess,
                         style = MaterialTheme.typography.bodyLarge,
                         color = Color.White.copy(alpha = 0.95f),
-                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                        textAlign = TextAlign.Center
                     )
-
                     Spacer(modifier = Modifier.height(16.dp))
-
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = Color.White.copy(alpha = 0.15f)
-                    ) {
-                        Text(
-                            text = "+${mission.xpReward} XP EARNED • MISSION LOG RECORDED",
-                            style = MaterialTheme.typography.labelMedium.copy(
-                                fontWeight = FontWeight.Bold,
-                                letterSpacing = 1.sp
-                            ),
-                            color = Color(0xFFFFD54F),
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
-                        )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        DuoBadge(text = "+${mission.xpReward} XP", backgroundColor = DuoGold, contentColor = Color(0xFF3C2800))
+                        DuoBadge(text = "+30 GEMS", backgroundColor = DuoBlue, contentColor = Color.White)
+                        DuoBadge(text = "+1 HEART", backgroundColor = DuoRed, contentColor = Color.White)
                     }
-
-                    Spacer(modifier = Modifier.height(24.dp))
-
-                    Button(
+                    Spacer(modifier = Modifier.height(22.dp))
+                    DuoButton(
                         onClick = onBack,
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = Color.White,
-                            contentColor = Color(0xFF1B5E20)
-                        ),
+                        containerColor = Color.White,
+                        lipColor = Color(0xFFD6D6D6),
+                        contentColor = Color(0xFF216600),
+                        height = 52.dp,
+                        border = BorderStroke(2.dp, Color.White),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(48.dp)
                             .testTag("return_dispatch_button")
                     ) {
-                        Text("Return to Dispatch Center", fontWeight = FontWeight.Bold)
+                        Text("CONTINUE", fontWeight = FontWeight.Black, fontSize = 16.sp, letterSpacing = 0.8.sp)
                     }
                 }
             }
         }
 
-        Spacer(modifier = Modifier.height(104.dp))
+        Spacer(modifier = Modifier.height(108.dp))
     }
 }

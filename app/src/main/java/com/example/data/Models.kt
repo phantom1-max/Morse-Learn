@@ -31,6 +31,8 @@ data class UserProfile(
     val longestStreak: Int = 0,
     val lastStreakDate: String = "",
     val streakHistoryDates: List<String> = emptyList(),
+    val hearts: Int = 5,
+    val heartRefillStartMillis: Long = 0L,
     @ServerTimestamp
     val updatedAt: Timestamp? = null
 )

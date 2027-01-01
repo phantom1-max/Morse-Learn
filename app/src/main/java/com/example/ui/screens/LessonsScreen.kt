@@ -3,11 +3,17 @@ package com.example.ui.screens
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -23,24 +29,19 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Diamond
-import androidx.compose.material.icons.filled.LocalFireDepartment
+import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.filled.MilitaryTech
-import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.VolumeUp
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -51,30 +52,52 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.MorsePathData
 import com.example.data.PathNode
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import com.example.ui.MorseViewModel
 import com.example.ui.components.AnimatedStreakFlame
+import com.example.ui.components.DuoButton
+import com.example.ui.components.DuoCard
+import com.example.ui.components.DuoOutlinedButton
+import com.example.ui.components.DuoStatPill
 import com.example.ui.components.DuolingoLessonView
 import com.example.ui.components.DuolingoNode
-import com.example.ui.components.GlassCard
+import com.example.ui.components.HeartsDialog
 import com.example.ui.components.MascotCharacter
 import com.example.ui.components.NodeState
 import com.example.ui.components.StreakDetailsDialog
-import com.example.ui.components.bouncyPressScale
-import com.example.ui.components.liquidGlass
+import com.example.ui.components.deepenForWhiteText
+import com.example.ui.components.duoLipColor
+import com.example.ui.components.readableAccent
+import com.example.ui.theme.DuoBlue
+import com.example.ui.theme.DuoBlueTextDark
+import com.example.ui.theme.DuoBlueTextLight
+import com.example.ui.theme.DuoDarkBorder
+import com.example.ui.theme.DuoDarkSurface
+import com.example.ui.theme.DuoDarkSurfaceVariant
+import com.example.ui.theme.DuoGold
+import com.example.ui.theme.DuoGoldTextDark
+import com.example.ui.theme.DuoGoldTextLight
+import com.example.ui.theme.DuoGreen
+import com.example.ui.theme.DuoGreenLip
+import com.example.ui.theme.DuoLightBorder
+import com.example.ui.theme.DuoLightSurface
+import com.example.ui.theme.DuoLightSurfaceVariant
+import com.example.ui.theme.DuoRed
+import com.example.ui.theme.DuoRedTextDark
+import com.example.ui.theme.DuoRedTextLight
+import com.example.ui.theme.JetBrainsMonoFontFamily
 import kotlin.math.sin
 
 /**
- * Duolingo-style learning path screen with winding serpentine circular lesson nodes,
- * unit banner headers, streak counter, mascot character, and interactive bite-sized lesson modals.
+ * Full Duolingo-style learning path screen with chunky top stat pills,
+ * 3D-lipped unit banners, winding serpentine lesson nodes, and tactile bottom sheets.
  */
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun LessonsScreen(
     viewModel: MorseViewModel,
@@ -82,27 +105,28 @@ fun LessonsScreen(
 ) {
     val userProfile by viewModel.userProfile.collectAsState()
     val streakState by viewModel.streakDisplayState.collectAsState()
+    val heartsState by viewModel.heartsState.collectAsState()
+    val isDark = isSystemInDarkTheme()
     val allNodes = MorsePathData.NODES
 
     var previewNode by remember { mutableStateOf<PathNode?>(null) }
     var activeLessonNode by remember { mutableStateOf<PathNode?>(null) }
     var selectedGuidebookUnit by remember { mutableStateOf<Int?>(null) }
     var showStreakDetails by remember { mutableStateOf(false) }
+    var showHeartsDialog by remember { mutableStateOf(false) }
+    var outOfHeartsPrompt by remember { mutableStateOf(false) }
 
-    androidx.compose.runtime.LaunchedEffect(activeLessonNode) {
+    LaunchedEffect(activeLessonNode) {
         onLessonActiveChanged(activeLessonNode != null)
     }
 
     val previewSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val guidebookSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
-    // Group nodes by Unit
     val nodesByUnit = remember(allNodes) {
         allNodes.groupBy { it.unitNumber }
     }
 
-    // Determine state of each node
-    // The first uncompleted node is ACTIVE, prior are COMPLETED, subsequent are LOCKED
     val firstUncompletedIndex = allNodes.indexOfFirst { !userProfile.completedLessonIds.contains(it.id) }
     val activeIndex = if (firstUncompletedIndex == -1) allNodes.size - 1 else firstUncompletedIndex
 
@@ -112,146 +136,155 @@ fun LessonsScreen(
                 .fillMaxSize()
                 .testTag("duolingo_lessons_screen")
         ) {
-            // TOP GLASS STATS PILL BAR (Streak, Gems, Level)
+            // TOP DUOLINGO STATS BAR (Streak, Gems, Level, Hearts)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 10.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                // Animated Daily Streak Glass Pill (tap to inspect fire tiers & 7-day calendar)
-                val streakInteraction = remember { MutableInteractionSource() }
-                val streakColor = Color(streakState.fireTier.midColorHex)
-                GlassCard(
-                    shape = RoundedCornerShape(20.dp),
-                    tintColor = streakColor,
-                    accentBorderColor = if (streakState.isLitToday) streakColor else Color(0xFFFFB74D).copy(alpha = 0.55f),
+                // Streak Pill
+                val streakAccent = Color(streakState.fireTier.midColorHex)
+                val streakTextColor = streakAccent.readableAccent(isDark)
+                DuoStatPill(
+                    accentColor = streakAccent,
+                    onClick = { showStreakDetails = true },
                     modifier = Modifier
-                        .weight(1f)
-                        .bouncyPressScale(streakInteraction, pressedScale = 0.90f)
-                        .clickable(
-                            interactionSource = streakInteraction,
-                            indication = null
-                        ) { showStreakDetails = true }
+                        .weight(0.84f)
                         .testTag("daily_streak_pill")
                 ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 10.dp, vertical = 7.dp),
-                        horizontalArrangement = Arrangement.Center,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        AnimatedStreakFlame(
-                            tier = streakState.fireTier,
-                            size = 24.dp,
-                            isActive = streakState.isLitToday,
-                            isAtRisk = streakState.isAtRisk
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(
-                            text = "${streakState.activeCount}",
-                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Black),
-                            color = streakColor
-                        )
-                    }
+                    AnimatedStreakFlame(
+                        tier = streakState.fireTier,
+                        size = 18.dp,
+                        isActive = streakState.isLitToday,
+                        isAtRisk = streakState.isAtRisk
+                    )
+                    Spacer(modifier = Modifier.width(3.dp))
+                    Text(
+                        text = "${streakState.activeCount}",
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Black),
+                        color = streakTextColor,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
 
-                // Gems Glass Pill
-                GlassCard(
-                    shape = RoundedCornerShape(20.dp),
-                    tintColor = Color(0xFF1CB0F6),
-                    accentBorderColor = Color(0xFF4FC3F7),
-                    modifier = Modifier.weight(1f)
+                // Gems Pill
+                val gemsColor = if (isDark) DuoBlueTextDark else DuoBlueTextLight
+                DuoStatPill(
+                    accentColor = DuoBlue,
+                    modifier = Modifier.weight(1.06f)
                 ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 9.dp),
-                        horizontalArrangement = Arrangement.Center,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            Icons.Default.Diamond,
-                            contentDescription = "Gems",
-                            tint = Color(0xFF38BDF8),
-                            modifier = Modifier.size(20.dp)
-                        )
-                        Spacer(modifier = Modifier.width(5.dp))
-                        Text(
-                            text = "${userProfile.gems}",
-                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Black),
-                            color = Color(0xFF38BDF8)
-                        )
-                    }
+                    Icon(
+                        Icons.Default.Diamond,
+                        contentDescription = "Gems",
+                        tint = gemsColor,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(3.dp))
+                    Text(
+                        text = "${userProfile.gems}",
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Black),
+                        color = gemsColor,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
 
-                // Level Badge Glass Pill
-                GlassCard(
-                    shape = RoundedCornerShape(20.dp),
-                    tintColor = Color(0xFFFFC800),
-                    accentBorderColor = Color(0xFFFFE082),
-                    modifier = Modifier.weight(1f)
+                // Level Pill
+                val levelColor = if (isDark) DuoGoldTextDark else DuoGoldTextLight
+                DuoStatPill(
+                    accentColor = DuoGold,
+                    modifier = Modifier.weight(1.26f)
                 ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 9.dp),
-                        horizontalArrangement = Arrangement.Center,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            Icons.Default.MilitaryTech,
-                            contentDescription = "Level",
-                            tint = Color(0xFFFFD54F),
-                            modifier = Modifier.size(20.dp)
-                        )
-                        Spacer(modifier = Modifier.width(5.dp))
-                        Text(
-                            text = "Lvl ${userProfile.level}",
-                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Black),
-                            color = Color(0xFFFFD54F)
-                        )
-                    }
+                    Icon(
+                        Icons.Default.MilitaryTech,
+                        contentDescription = "Level",
+                        tint = levelColor,
+                        modifier = Modifier.size(17.dp)
+                    )
+                    Spacer(modifier = Modifier.width(2.dp))
+                    Text(
+                        text = "Lvl ${userProfile.level}",
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Black),
+                        color = levelColor,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+
+                // Hearts Pill
+                val heartColor = if (isDark) DuoRedTextDark else DuoRedTextLight
+                DuoStatPill(
+                    accentColor = DuoRed,
+                    onClick = {
+                        outOfHeartsPrompt = false
+                        showHeartsDialog = true
+                    },
+                    modifier = Modifier
+                        .weight(0.84f)
+                        .testTag("hearts_pill")
+                ) {
+                    Icon(
+                        Icons.Default.Favorite,
+                        contentDescription = "Hearts",
+                        tint = heartColor,
+                        modifier = Modifier.size(17.dp)
+                    )
+                    Spacer(modifier = Modifier.width(3.dp))
+                    Text(
+                        text = "${heartsState.currentHearts}",
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Black),
+                        color = heartColor,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
             }
 
-            // WINDING SNAKE PATH OF CIRCULAR NODES
+            // WINDING SERPENTINE LEARNING PATH
             LazyColumn(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(horizontal = 16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                // Top Frosted Glass Mascot Cheering Banner
+                // Cheerful Dash & Dot Coach Banner
                 item(key = "top_mascot_stage") {
-                    Spacer(modifier = Modifier.height(8.dp))
-                    GlassCard(
+                    Spacer(modifier = Modifier.height(6.dp))
+                    DuoCard(
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(24.dp)
+                        shape = RoundedCornerShape(22.dp)
                     ) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(16.dp),
+                                .padding(horizontal = 16.dp, vertical = 14.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             MascotCharacter(
                                 costumeId = userProfile.equippedCostumeId,
-                                size = 80.dp
+                                size = 76.dp
                             )
-                            Spacer(modifier = Modifier.width(16.dp))
+                            Spacer(modifier = Modifier.width(14.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "DASH & DOT SAY:",
-                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                    text = "DASH & DOT",
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontWeight = FontWeight.Black,
+                                        letterSpacing = 0.8.sp
+                                    ),
                                     color = MaterialTheme.colorScheme.primary
                                 )
                                 Spacer(modifier = Modifier.height(2.dp))
                                 Text(
-                                    text = "Tap the next circle on the path to start your lesson and earn XP & Gems!",
-                                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                                    text = "Tap the active circle to start your next Morse lesson!",
+                                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
                             }
@@ -260,81 +293,82 @@ fun LessonsScreen(
                 }
 
                 nodesByUnit.forEach { (unitNumber, unitNodes) ->
-                    val unitThemeColor = Color(unitNodes.first().unitColorHex)
+                    val rawUnitColor = Color(unitNodes.first().unitColorHex)
+                    val unitFaceColor = rawUnitColor.deepenForWhiteText()
+                    val unitLipColor = duoLipColor(unitFaceColor)
 
-                    // UNIT HEADER GLASS BANNER
+                    // CHUNKY 3D UNIT HEADER BANNER
                     item(key = "unit_header_$unitNumber") {
-                        Spacer(modifier = Modifier.height(24.dp))
-                        val guidebookInteraction = remember { MutableInteractionSource() }
-                        GlassCard(
+                        Spacer(modifier = Modifier.height(20.dp))
+                        DuoCard(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .testTag("unit_banner_$unitNumber"),
-                            shape = RoundedCornerShape(22.dp),
-                            tintColor = unitThemeColor,
-                            accentBorderColor = unitThemeColor
+                            shape = RoundedCornerShape(20.dp),
+                            containerColor = unitFaceColor,
+                            borderColor = unitFaceColor,
+                            lipColor = unitLipColor,
+                            borderWidth = 0.dp,
+                            lipHeight = 5.dp
                         ) {
-                            Box(
+                            Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .background(unitThemeColor.copy(alpha = 0.72f))
+                                    .padding(horizontal = 18.dp, vertical = 16.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(18.dp),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = unitNodes.first().unitTitle.uppercase(),
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontWeight = FontWeight.Black,
+                                            letterSpacing = 1.sp
+                                        ),
+                                        color = Color.White.copy(alpha = 0.90f)
+                                    )
+                                    Spacer(modifier = Modifier.height(3.dp))
+                                    Text(
+                                        text = unitNodes.first().subtitle,
+                                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Black),
+                                        color = Color.White
+                                    )
+                                }
+
+                                Spacer(modifier = Modifier.width(12.dp))
+
+                                DuoButton(
+                                    onClick = { selectedGuidebookUnit = unitNumber },
+                                    containerColor = unitFaceColor,
+                                    lipColor = Color(0xFF0A1419).copy(alpha = 0.34f),
+                                    contentColor = Color.White,
+                                    height = 42.dp,
+                                    lipHeight = 3.dp,
+                                    cornerRadius = 14.dp,
+                                    border = BorderStroke(2.dp, Color.White.copy(alpha = 0.45f)),
+                                    contentPadding = PaddingValues(horizontal = 12.dp)
                                 ) {
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = unitNodes.first().unitTitle.uppercase(),
-                                            style = MaterialTheme.typography.labelSmall.copy(
-                                                fontWeight = FontWeight.ExtraBold,
-                                                letterSpacing = 1.sp
-                                            ),
-                                            color = Color.White.copy(alpha = 0.92f)
-                                        )
-                                        Spacer(modifier = Modifier.height(4.dp))
-                                        Text(
-                                            text = unitNodes.first().subtitle,
-                                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                                            color = Color.White
-                                        )
-                                    }
-
-                                    Spacer(modifier = Modifier.width(12.dp))
-
-                                    Box(
-                                        modifier = Modifier
-                                            .bouncyPressScale(guidebookInteraction, pressedScale = 0.90f)
-                                            .liquidGlass(
-                                                shape = RoundedCornerShape(14.dp),
-                                                tintColor = Color.White,
-                                                accentBorderColor = Color.White,
-                                                glassAlpha = 0.8f
-                                            )
-                                            .clickable(
-                                                interactionSource = guidebookInteraction,
-                                                indication = null
-                                            ) { selectedGuidebookUnit = unitNumber }
-                                    ) {
-                                        Row(
-                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                        Icon(Icons.Default.MenuBook, contentDescription = "Guidebook", tint = Color.White, modifier = Modifier.size(16.dp))
-                                        Spacer(modifier = Modifier.width(6.dp))
-                                        Text("Guidebook", style = MaterialTheme.typography.labelMedium, color = Color.White, fontWeight = FontWeight.Bold)
-                                    }
+                                    Icon(
+                                        Icons.Default.MenuBook,
+                                        contentDescription = "Guidebook",
+                                        tint = Color.White,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(
+                                        text = "Guide",
+                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Black),
+                                        color = Color.White,
+                                        maxLines = 1,
+                                        softWrap = false
+                                    )
                                 }
                             }
-                            }
                         }
-                        Spacer(modifier = Modifier.height(24.dp))
+                        Spacer(modifier = Modifier.height(22.dp))
                     }
 
-                    // SERPENTINE CIRCULAR NODES FOR THIS UNIT
+                    // SERPENTINE CIRCULAR NODES
                     itemsIndexed(unitNodes) { _, node ->
                         val globalIndex = allNodes.indexOf(node)
                         val state = when {
@@ -343,7 +377,6 @@ fun LessonsScreen(
                             else -> NodeState.LOCKED
                         }
 
-                        // Sinuous serpentine horizontal curving offset: -65dp to +65dp
                         val curveAngle = (globalIndex * 1.15f)
                         val xOffsetDp = (sin(curveAngle) * 62f).dp
 
@@ -359,7 +392,6 @@ fun LessonsScreen(
                                 onClick = { previewNode = node }
                             )
 
-                            // Connecting path dots to the next node
                             if (globalIndex < allNodes.size - 1) {
                                 Spacer(modifier = Modifier.height(6.dp))
                                 Column(
@@ -370,11 +402,12 @@ fun LessonsScreen(
                                         Box(
                                             modifier = Modifier
                                                 .padding(vertical = 2.dp)
-                                                .size(6.dp)
+                                                .size(7.dp)
                                                 .clip(CircleShape)
                                                 .background(
-                                                    if (state == NodeState.COMPLETED) Color(0xFF58CC02)
-                                                    else Color(0xFFE5E5E5)
+                                                    if (state == NodeState.COMPLETED) DuoGreen
+                                                    else if (isDark) DuoDarkBorder
+                                                    else DuoLightBorder
                                                 )
                                         )
                                     }
@@ -393,14 +426,15 @@ fun LessonsScreen(
             }
         }
 
-        // LESSON NODE PREVIEW BOTTOM SHEET (Like Duolingo when tapping a circle!)
-        if (previewNode != null) {
-            val node = previewNode!!
+        // LESSON PREVIEW BOTTOM SHEET
+        previewNode?.let { node ->
             val isCompleted = userProfile.completedLessonIds.contains(node.id)
+            val sheetBg = if (isDark) DuoDarkSurface else DuoLightSurface
 
             ModalBottomSheet(
                 onDismissRequest = { previewNode = null },
-                sheetState = previewSheetState
+                sheetState = previewSheetState,
+                containerColor = sheetBg
             ) {
                 Column(
                     modifier = Modifier
@@ -410,8 +444,8 @@ fun LessonsScreen(
                 ) {
                     MascotCharacter(
                         costumeId = userProfile.equippedCostumeId,
-                        speechBubbleText = if (isCompleted) "Practice ${node.title} again!" else "Let's learn ${node.title}!",
-                        size = 110.dp
+                        speechBubbleText = if (isCompleted) "Ready to practice ${node.title}?" else "Let's learn ${node.title}!",
+                        size = 108.dp
                     )
 
                     Spacer(modifier = Modifier.height(12.dp))
@@ -429,58 +463,70 @@ fun LessonsScreen(
 
                     Spacer(modifier = Modifier.height(16.dp))
 
-                    // Characters in this lesson
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         node.characters.forEach { ch ->
-                            Surface(
-                                shape = RoundedCornerShape(12.dp),
-                                color = MaterialTheme.colorScheme.surfaceVariant,
-                                modifier = Modifier.clickable { viewModel.playMorseString(ch.code) }
+                            DuoCard(
+                                onClick = { viewModel.playMorseString(ch.code) },
+                                shape = RoundedCornerShape(14.dp),
+                                containerColor = if (isDark) DuoDarkSurfaceVariant else DuoLightSurfaceVariant,
+                                lipHeight = 3.dp
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Text(
                                         text = "${ch.char} ",
                                         fontWeight = FontWeight.Black,
-                                        fontSize = 18.sp
+                                        fontSize = 18.sp,
+                                        maxLines = 1,
+                                        softWrap = false
                                     )
                                     Text(
                                         text = ch.code,
-                                        fontWeight = FontWeight.Bold,
-                                        fontFamily = FontFamily.Monospace,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        fontFamily = JetBrainsMonoFontFamily,
                                         color = MaterialTheme.colorScheme.primary,
-                                        fontSize = 16.sp
+                                        fontSize = 16.sp,
+                                        maxLines = 1,
+                                        softWrap = false
                                     )
                                 }
                             }
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(24.dp))
+                    Spacer(modifier = Modifier.height(22.dp))
 
-                    // Chunky Green "START" button
-                    Button(
+                    DuoButton(
                         onClick = {
-                            val target = previewNode
-                            previewNode = null
-                            activeLessonNode = target
+                            if (heartsState.isEmpty) {
+                                previewNode = null
+                                outOfHeartsPrompt = true
+                                showHeartsDialog = true
+                            } else {
+                                val target = previewNode
+                                previewNode = null
+                                activeLessonNode = target
+                            }
                         },
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF58CC02)),
-                        shape = RoundedCornerShape(16.dp),
+                        containerColor = DuoGreen,
+                        lipColor = DuoGreenLip,
+                        contentColor = Color.White,
+                        height = 54.dp,
+                        lipHeight = 5.dp,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(54.dp)
                             .testTag("start_lesson_button")
                     ) {
                         Text(
-                            text = if (isCompleted) "PRACTICE (+${node.xpReward} XP, +15 💎)" else "START (+${node.xpReward} XP, +15 💎)",
-                            fontSize = 17.sp,
-                            fontWeight = FontWeight.Black
+                            text = if (isCompleted) "PRACTICE +${node.xpReward} XP • +15 💎" else "START +${node.xpReward} XP • +15 💎",
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Black,
+                            letterSpacing = 0.5.sp
                         )
                     }
 
@@ -489,7 +535,7 @@ fun LessonsScreen(
             }
         }
 
-        // FULL SCREEN DUOLINGO LESSON MODAL
+        // FULL-SCREEN DUOLINGO LESSON
         AnimatedVisibility(
             visible = activeLessonNode != null,
             enter = fadeIn(),
@@ -500,21 +546,21 @@ fun LessonsScreen(
                     node = node,
                     viewModel = viewModel,
                     onClose = { activeLessonNode = null },
-                    onCompleted = {
-                        // Node completed, XP and Gems recorded, unlocks next circle
-                    }
+                    onCompleted = {}
                 )
             }
         }
 
-        // UNIT GUIDEBOOK BOTTOM SHEET
-        if (selectedGuidebookUnit != null) {
-            val unitNodes = nodesByUnit[selectedGuidebookUnit!!] ?: emptyList()
+        // UNIT GUIDEBOOK SHEET
+        selectedGuidebookUnit?.let { guidebookUnit ->
+            val unitNodes = nodesByUnit[guidebookUnit] ?: emptyList()
             val unitChars = unitNodes.flatMap { it.characters }.distinctBy { it.char }
+            val sheetBg = if (isDark) DuoDarkSurface else DuoLightSurface
 
             ModalBottomSheet(
                 onDismissRequest = { selectedGuidebookUnit = null },
-                sheetState = guidebookSheetState
+                sheetState = guidebookSheetState,
+                containerColor = sheetBg
             ) {
                 Column(
                     modifier = Modifier
@@ -522,25 +568,26 @@ fun LessonsScreen(
                         .padding(horizontal = 20.dp, vertical = 8.dp)
                 ) {
                     Text(
-                        text = "Unit ${selectedGuidebookUnit} Reference Guidebook",
-                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Black)
+                        text = "Unit $selectedGuidebookUnit Guidebook",
+                        style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Black)
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = "Symbols and acoustic rhythms covered in this unit:",
+                        text = "Tap any speaker to hear its exact Morse rhythm:",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
 
-                    Spacer(modifier = Modifier.height(16.dp))
+                    Spacer(modifier = Modifier.height(14.dp))
 
                     unitChars.forEach { morseChar ->
-                        Card(
+                        DuoCard(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(vertical = 4.dp),
-                            shape = RoundedCornerShape(12.dp),
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+                            shape = RoundedCornerShape(16.dp),
+                            containerColor = if (isDark) DuoDarkSurfaceVariant else DuoLightSurfaceVariant,
+                            lipHeight = 3.dp
                         ) {
                             Row(
                                 modifier = Modifier
@@ -552,13 +599,14 @@ fun LessonsScreen(
                                     modifier = Modifier
                                         .size(44.dp)
                                         .clip(CircleShape)
-                                        .background(MaterialTheme.colorScheme.primary),
+                                        .background(DuoBlue)
+                                        .border(2.dp, Color.White.copy(alpha = 0.35f), CircleShape),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Text(
                                         text = morseChar.char.toString(),
                                         fontWeight = FontWeight.Black,
-                                        color = MaterialTheme.colorScheme.onPrimary,
+                                        color = Color.White,
                                         fontSize = 20.sp
                                     )
                                 }
@@ -569,11 +617,11 @@ fun LessonsScreen(
                                     Text(
                                         text = morseChar.code,
                                         style = MaterialTheme.typography.titleMedium.copy(
-                                            fontFamily = FontFamily.Monospace,
+                                            fontFamily = JetBrainsMonoFontFamily,
                                             fontWeight = FontWeight.ExtraBold,
                                             letterSpacing = 2.sp
                                         ),
-                                        color = MaterialTheme.colorScheme.tertiary
+                                        color = MaterialTheme.colorScheme.primary
                                     )
                                     Text(
                                         text = "${morseChar.phonetic} • ${morseChar.mnemonic}",
@@ -582,23 +630,25 @@ fun LessonsScreen(
                                     )
                                 }
 
-                                IconButton(
-                                    onClick = { viewModel.playMorseString(morseChar.code) },
-                                    modifier = Modifier.size(40.dp)
-                                ) {
-                                    Icon(Icons.Default.VolumeUp, contentDescription = "Play sound")
+                                IconButton(onClick = { viewModel.playMorseString(morseChar.code) }) {
+                                    Icon(
+                                        Icons.Default.VolumeUp,
+                                        contentDescription = "Play sound",
+                                        tint = MaterialTheme.colorScheme.primary
+                                    )
                                 }
                             }
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(24.dp))
+                    Spacer(modifier = Modifier.height(18.dp))
 
-                    Button(
+                    DuoOutlinedButton(
                         onClick = { selectedGuidebookUnit = null },
-                        modifier = Modifier.fillMaxWidth().height(48.dp)
+                        accentColor = DuoBlue,
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text("Close Guidebook")
+                        Text("GOT IT", fontWeight = FontWeight.Black, letterSpacing = 0.6.sp)
                     }
 
                     Spacer(modifier = Modifier.height(24.dp))
@@ -610,6 +660,22 @@ fun LessonsScreen(
             StreakDetailsDialog(
                 state = streakState,
                 onDismiss = { showStreakDetails = false }
+            )
+        }
+
+        if (showHeartsDialog) {
+            HeartsDialog(
+                state = heartsState,
+                gems = userProfile.gems,
+                outOfHeartsWarning = outOfHeartsPrompt,
+                onBuyRefill = {
+                    val ok = viewModel.refillHeartsWithGems()
+                    if (ok) outOfHeartsPrompt = false
+                },
+                onDismiss = {
+                    showHeartsDialog = false
+                    outOfHeartsPrompt = false
+                }
             )
         }
     }

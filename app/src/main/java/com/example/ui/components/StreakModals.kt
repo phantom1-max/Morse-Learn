@@ -15,7 +15,6 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -30,8 +29,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -45,7 +42,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -57,24 +53,31 @@ import androidx.compose.ui.window.DialogProperties
 import com.example.data.StreakDisplayState
 import com.example.data.StreakFireTier
 import com.example.data.StreakRenewalEvent
+import com.example.ui.theme.DuoDarkBorder
+import com.example.ui.theme.DuoDarkSurfaceVariant
+import com.example.ui.theme.DuoGoldTextDark
+import com.example.ui.theme.DuoGoldTextLight
+import com.example.ui.theme.DuoGreen
+import com.example.ui.theme.DuoGreenLip
+import com.example.ui.theme.DuoGreenTextDark
+import com.example.ui.theme.DuoGreenTextLight
+import com.example.ui.theme.DuoLightBorder
+import com.example.ui.theme.DuoLightSurfaceVariant
+import com.example.ui.theme.DuoOrange
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 
-/**
- * Interactive frosted-glass dialog showing the user's daily streak, 7-day calendar strip,
- * current fire tier, and the full gallery of evolving fire types to unlock.
- */
 @Composable
 fun StreakDetailsDialog(
     state: StreakDisplayState,
     onDismiss: () -> Unit
 ) {
     val isDark = isSystemInDarkTheme()
-    val dialogShape = RoundedCornerShape(28.dp)
-    val primaryText = if (isDark) Color(0xFFF8FAFC) else Color(0xFF0F172A)
-    val secondaryText = if (isDark) Color(0xFFCBD5E1) else Color(0xFF475569)
     val tierColor = Color(state.fireTier.midColorHex)
+    val tierTextColor = tierColor.readableAccent(isDark)
+    val panelBg = if (isDark) DuoDarkSurfaceVariant else DuoLightSurfaceVariant
+    val panelBorder = if (isDark) DuoDarkBorder else DuoLightBorder
 
     var visible by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { visible = true }
@@ -87,38 +90,16 @@ fun StreakDetailsDialog(
         label = "streak_details_scale"
     )
 
-    val bgBrush = if (isDark) {
-        Brush.verticalGradient(
-            colors = listOf(Color(0xFF1A2639).copy(alpha = 0.96f), Color(0xFF0F172A).copy(alpha = 0.97f))
-        )
-    } else {
-        Brush.verticalGradient(
-            colors = listOf(Color.White.copy(alpha = 0.97f), Color(0xFFF1F5FB).copy(alpha = 0.97f))
-        )
-    }
-
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
-        Box(
+        DuoDialogSurface(
+            accentBorder = tierColor,
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 20.dp)
                 .scale(scale)
-                .clip(dialogShape)
-                .background(bgBrush)
-                .border(
-                    width = 1.5.dp,
-                    brush = Brush.linearGradient(
-                        colors = listOf(
-                            tierColor.copy(alpha = 0.72f),
-                            Color.White.copy(alpha = if (isDark) 0.20f else 0.80f),
-                            tierColor.copy(alpha = 0.35f)
-                        )
-                    ),
-                    shape = dialogShape
-                )
                 .testTag("streak_details_dialog")
         ) {
             Column(
@@ -137,63 +118,40 @@ fun StreakDetailsDialog(
                 Spacer(modifier = Modifier.height(6.dp))
 
                 Text(
-                    text = "${state.activeCount} DAY STREAK",
-                    style = MaterialTheme.typography.headlineSmall.copy(
-                        fontWeight = FontWeight.Black,
-                        letterSpacing = 1.sp
-                    ),
-                    color = primaryText
+                    text = "${state.activeCount} day streak",
+                    style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Black)
                 )
 
                 Text(
                     text = state.fireTier.title.uppercase(),
                     style = MaterialTheme.typography.labelLarge.copy(
-                        fontWeight = FontWeight.ExtraBold,
-                        letterSpacing = 1.4.sp
+                        fontWeight = FontWeight.Black,
+                        letterSpacing = 1.sp
                     ),
-                    color = tierColor
+                    color = tierTextColor
                 )
 
                 Spacer(modifier = Modifier.height(10.dp))
 
-                // Status Pill
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(
-                            if (state.isLitToday) Color(0xFF58CC02).copy(alpha = 0.18f)
-                            else Color(0xFFFF9600).copy(alpha = 0.18f)
-                        )
-                        .border(
-                            1.dp,
-                            if (state.isLitToday) Color(0xFF58CC02) else Color(0xFFFF9600),
-                            RoundedCornerShape(14.dp)
-                        )
-                        .padding(horizontal = 14.dp, vertical = 6.dp)
-                ) {
-                    Text(
-                        text = when {
-                            state.isLitToday -> "RENEWED FOR TODAY"
-                            state.isAtRisk -> "FINISH 1 LESSON OR STORY TO RENEW!"
-                            else -> "FINISH 1 LESSON OR STORY TO IGNITE!"
-                        },
-                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Black),
-                        color = if (state.isLitToday) Color(0xFF7BE828) else Color(0xFFFFB74D),
-                        textAlign = TextAlign.Center
-                    )
-                }
+                DuoBadge(
+                    text = when {
+                        state.isLitToday -> "Renewed for today"
+                        state.isAtRisk -> "Do 1 lesson or story to renew"
+                        else -> "Do 1 lesson or story to ignite"
+                    },
+                    backgroundColor = if (state.isLitToday) DuoGreen else DuoOrange,
+                    contentColor = Color.White
+                )
 
-                Spacer(modifier = Modifier.height(18.dp))
+                Spacer(modifier = Modifier.height(16.dp))
 
                 // 7-Day Activity Strip
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(18.dp))
-                        .background(
-                            if (isDark) Color.White.copy(alpha = 0.06f)
-                            else Color(0xFF0F172A).copy(alpha = 0.04f)
-                        )
+                        .background(panelBg)
+                        .border(2.dp, panelBorder, RoundedCornerShape(18.dp))
                         .padding(horizontal = 10.dp, vertical = 12.dp),
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
@@ -204,8 +162,8 @@ fun StreakDetailsDialog(
                         ) {
                             Text(
                                 text = day.dayLabel,
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                color = if (day.isToday) tierColor else secondaryText
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Black),
+                                color = if (day.isToday) tierTextColor else MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             Box(
                                 modifier = Modifier
@@ -214,16 +172,15 @@ fun StreakDetailsDialog(
                                     .background(
                                         when {
                                             day.isCompleted -> tierColor.copy(alpha = 0.22f)
-                                            day.isToday -> Color.White.copy(alpha = 0.10f)
                                             else -> Color.Transparent
                                         }
                                     )
                                     .border(
-                                        width = if (day.isToday) 1.5.dp else 1.dp,
+                                        width = 2.dp,
                                         color = when {
                                             day.isCompleted -> tierColor
-                                            day.isToday -> Color.White.copy(alpha = 0.50f)
-                                            else -> secondaryText.copy(alpha = 0.28f)
+                                            day.isToday -> tierColor.copy(alpha = 0.55f)
+                                            else -> panelBorder
                                         },
                                         shape = CircleShape
                                     ),
@@ -241,66 +198,71 @@ fun StreakDetailsDialog(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(14.dp))
+                Spacer(modifier = Modifier.height(12.dp))
 
-                // Current vs Best stats
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(if (isDark) Color.White.copy(alpha = 0.06f) else Color(0xFFE2E8F0).copy(alpha = 0.5f))
-                            .padding(12.dp),
-                        contentAlignment = Alignment.Center
+                    DuoCard(
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(16.dp),
+                        containerColor = panelBg,
+                        lipHeight = 3.dp
                     ) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(12.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
                             Text(
                                 text = "${state.activeCount}",
                                 style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Black),
-                                color = tierColor
+                                color = tierTextColor
                             )
                             Text(
-                                text = "Current Streak",
+                                text = "Current",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = secondaryText
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(if (isDark) Color.White.copy(alpha = 0.06f) else Color(0xFFE2E8F0).copy(alpha = 0.5f))
-                            .padding(12.dp),
-                        contentAlignment = Alignment.Center
+                    DuoCard(
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(16.dp),
+                        containerColor = panelBg,
+                        lipHeight = 3.dp
                     ) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(12.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
                             Text(
                                 text = "${state.longestStreak}",
                                 style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Black),
-                                color = Color(0xFFFFD54F)
+                                color = if (isDark) DuoGoldTextDark else DuoGoldTextLight
                             )
                             Text(
-                                text = "Best Streak",
+                                text = "Best",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = secondaryText
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }
                 }
 
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(14.dp))
 
                 Text(
                     text = "FIRE EVOLUTION",
                     style = MaterialTheme.typography.labelSmall.copy(
-                        fontWeight = FontWeight.ExtraBold,
-                        letterSpacing = 1.2.sp
+                        fontWeight = FontWeight.Black,
+                        letterSpacing = 1.sp
                     ),
-                    color = secondaryText,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.align(Alignment.Start)
                 )
 
@@ -310,23 +272,21 @@ fun StreakDetailsDialog(
                     modifier = Modifier
                         .fillMaxWidth()
                         .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     StreakFireTier.UNLOCKABLE_TIERS.forEach { tier ->
                         val unlocked = state.longestStreak >= tier.minDays
                         Column(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             modifier = Modifier
-                                .width(78.dp)
+                                .width(76.dp)
                                 .clip(RoundedCornerShape(16.dp))
                                 .background(
-                                    if (unlocked) Color(tier.midColorHex).copy(alpha = 0.14f)
-                                    else Color.White.copy(alpha = if (isDark) 0.04f else 0.35f)
+                                    if (unlocked) Color(tier.midColorHex).copy(alpha = 0.16f) else panelBg
                                 )
                                 .border(
-                                    1.dp,
-                                    if (unlocked) Color(tier.midColorHex).copy(alpha = 0.70f)
-                                    else secondaryText.copy(alpha = 0.22f),
+                                    2.dp,
+                                    if (unlocked) Color(tier.midColorHex) else panelBorder,
                                     RoundedCornerShape(16.dp)
                                 )
                                 .padding(vertical = 8.dp, horizontal = 4.dp)
@@ -340,15 +300,14 @@ fun StreakDetailsDialog(
                             Spacer(modifier = Modifier.height(2.dp))
                             Text(
                                 text = tier.title.split(" ").last(),
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                color = if (unlocked) primaryText else secondaryText,
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Black),
                                 maxLines = 1
                             )
                             Text(
                                 text = "${tier.minDays}d+",
                                 fontSize = 10.sp,
-                                color = if (unlocked) Color(tier.midColorHex) else secondaryText.copy(alpha = 0.75f),
-                                fontWeight = FontWeight.SemiBold
+                                color = if (unlocked) Color(tier.midColorHex).readableAccent(isDark) else MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontWeight = FontWeight.ExtraBold
                             )
                         }
                     }
@@ -356,19 +315,13 @@ fun StreakDetailsDialog(
 
                 Spacer(modifier = Modifier.height(18.dp))
 
-                val closeInteraction = remember { MutableInteractionSource() }
-                Button(
+                DuoButton(
                     onClick = onDismiss,
-                    interactionSource = closeInteraction,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = tierColor,
-                        contentColor = if (tierColor == Color(0xFF00B0FF) || tierColor == Color(0xFF00E5FF) || tierColor == Color(0xFFFF9600)) Color(0xFF081421) else Color.White
-                    ),
-                    shape = RoundedCornerShape(16.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(48.dp)
-                        .bouncyPressScale(closeInteraction, pressedScale = 0.94f)
+                    containerColor = tierColor,
+                    lipColor = duoLipColor(tierColor),
+                    contentColor = tierColor.readableContentColor(),
+                    height = 50.dp,
+                    modifier = Modifier.fillMaxWidth()
                 ) {
                     Text("KEEP GOING", fontWeight = FontWeight.Black, letterSpacing = 0.8.sp)
                 }
@@ -377,10 +330,6 @@ fun StreakDetailsDialog(
     }
 }
 
-/**
- * Bouncy celebration modal triggered when completing a lesson or story mission
- * ignites or renews the daily streak.
- */
 @Composable
 fun StreakRenewedCelebrationDialog(
     event: StreakRenewalEvent,
@@ -389,8 +338,6 @@ fun StreakRenewedCelebrationDialog(
     val isDark = isSystemInDarkTheme()
     val tierColor = Color(event.newTier.midColorHex)
     val sparkColor = Color(event.newTier.sparkColorHex)
-    val primaryText = if (isDark) Color(0xFFF8FAFC) else Color(0xFF0F172A)
-    val secondaryText = if (isDark) Color(0xFFCBD5E1) else Color(0xFF475569)
 
     var animateTarget by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { animateTarget = true }
@@ -421,35 +368,16 @@ fun StreakRenewedCelebrationDialog(
         label = "burst_phase"
     )
 
-    val dialogShape = RoundedCornerShape(30.dp)
-    val bgBrush = if (isDark) {
-        Brush.verticalGradient(
-            colors = listOf(Color(0xFF1B2840).copy(alpha = 0.97f), Color(0xFF0D1422).copy(alpha = 0.98f))
-        )
-    } else {
-        Brush.verticalGradient(
-            colors = listOf(Color.White.copy(alpha = 0.98f), Color(0xFFF1F5FB).copy(alpha = 0.98f))
-        )
-    }
-
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
-        Box(
+        DuoDialogSurface(
+            accentBorder = tierColor,
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 24.dp)
                 .scale(cardScale)
-                .clip(dialogShape)
-                .background(bgBrush)
-                .border(
-                    width = 2.dp,
-                    brush = Brush.linearGradient(
-                        colors = listOf(tierColor, sparkColor, Color.White.copy(alpha = 0.65f), tierColor)
-                    ),
-                    shape = dialogShape
-                )
                 .testTag("streak_renewed_dialog")
         ) {
             Column(
@@ -458,7 +386,6 @@ fun StreakRenewedCelebrationDialog(
                     .padding(26.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                // Big animated flame inside bursting spark ring
                 Box(
                     modifier = Modifier.size(144.dp),
                     contentAlignment = Alignment.Center
@@ -495,61 +422,45 @@ fun StreakRenewedCelebrationDialog(
                     },
                     style = MaterialTheme.typography.titleLarge.copy(
                         fontWeight = FontWeight.Black,
-                        letterSpacing = 1.sp
+                        letterSpacing = 0.8.sp
                     ),
-                    color = tierColor,
+                    color = tierColor.readableAccent(isDark),
                     textAlign = TextAlign.Center
                 )
-
-                Spacer(modifier = Modifier.height(4.dp))
 
                 Text(
                     text = "$displayedCount",
                     fontSize = 54.sp,
                     fontWeight = FontWeight.Black,
-                    color = primaryText
+                    color = MaterialTheme.colorScheme.onSurface
                 )
 
                 Text(
                     text = if (event.newStreak == 1) "DAY IN A ROW" else "DAYS IN A ROW",
                     style = MaterialTheme.typography.labelLarge.copy(
-                        fontWeight = FontWeight.ExtraBold,
-                        letterSpacing = 1.5.sp
+                        fontWeight = FontWeight.Black,
+                        letterSpacing = 1.4.sp
                     ),
-                    color = secondaryText
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
 
                 Spacer(modifier = Modifier.height(10.dp))
 
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(tierColor.copy(alpha = 0.16f))
-                        .border(1.dp, tierColor.copy(alpha = 0.6f), RoundedCornerShape(14.dp))
-                        .padding(horizontal = 14.dp, vertical = 6.dp)
-                ) {
-                    Text(
-                        text = "${event.newTier.title} • Renewed via ${event.sourceLabel}",
-                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                        color = primaryText
-                    )
-                }
+                DuoBadge(
+                    text = "${event.newTier.title} • ${event.sourceLabel}",
+                    backgroundColor = tierColor
+                )
 
                 Spacer(modifier = Modifier.height(22.dp))
 
-                val okInteraction = remember { MutableInteractionSource() }
-                Button(
+                DuoButton(
                     onClick = onDismiss,
-                    interactionSource = okInteraction,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = Color(0xFF58CC02),
-                        contentColor = Color(0xFF0A2400)
-                    ),
-                    shape = RoundedCornerShape(18.dp),
+                    containerColor = DuoGreen,
+                    lipColor = DuoGreenLip,
+                    contentColor = Color.White,
+                    height = 52.dp,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(52.dp)
-                        .bouncyPressScale(okInteraction, pressedScale = 0.94f)
                         .testTag("streak_celebration_ok_button")
                 ) {
                     Text("AWESOME!", fontSize = 16.sp, fontWeight = FontWeight.Black, letterSpacing = 0.8.sp)

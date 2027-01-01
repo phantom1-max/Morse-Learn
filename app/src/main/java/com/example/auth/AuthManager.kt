@@ -9,6 +9,7 @@ import androidx.credentials.CustomCredential
 import androidx.credentials.GetCredentialRequest
 import androidx.credentials.exceptions.GetCredentialCancellationException
 import androidx.credentials.exceptions.GetCredentialException
+import androidx.credentials.exceptions.NoCredentialException
 import com.google.android.libraries.identity.googleid.GetGoogleIdOption
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
@@ -88,6 +89,8 @@ class AuthManager(private val context: Context) {
 
             val result = credManager.getCredential(activity, request)
             handleCredential(result.credential)
+        } catch (e: NoCredentialException) {
+            Log.d("AuthManager", "No saved Google credentials for auto sign-in: ${e.message}")
         } catch (e: Exception) {
             if (e is CancellationException) throw e
             // Silent sign-in fail is expected if no prior account is cached; non-fatal
@@ -137,6 +140,9 @@ class AuthManager(private val context: Context) {
         } catch (e: GetCredentialCancellationException) {
             Log.w("AuthManager", "User cancelled Google Sign-In")
             _authError.value = "Sign-in cancelled"
+        } catch (e: NoCredentialException) {
+            Log.w("AuthManager", "No Google credentials found on device: ${e.message}")
+            _authError.value = "No Google account found on this device"
         } catch (e: GetCredentialException) {
             Log.e("AuthManager", "Credential Manager failure", e)
             _authError.value = e.localizedMessage ?: "Sign-in failed"

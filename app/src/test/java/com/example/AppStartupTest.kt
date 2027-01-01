@@ -38,6 +38,13 @@ class AppStartupTest {
             composeRule.onNodeWithText("KEEP GOING").performClick()
             composeRule.waitForIdle()
 
+            // Open and close hearts dialog from the top-right heart pill
+            composeRule.onNodeWithTag("hearts_pill").performClick()
+            composeRule.waitForIdle()
+            composeRule.onNodeWithTag("hearts_dialog").assertExists()
+            composeRule.onNodeWithTag("close_hearts_dialog_button").performClick()
+            composeRule.waitForIdle()
+
             // Open first lesson node and verify waveform visualizer + exit dialog
             val firstNode = com.example.data.MorsePathData.NODES.first()
             composeRule.onNodeWithTag("duolingo_node_${firstNode.id}").assertExists()
@@ -81,6 +88,85 @@ class AppStartupTest {
             composeRule.waitForIdle()
             composeRule.onNodeWithTag("tab_profile").performClick()
             composeRule.waitForIdle()
+        }
+    }
+
+    @Test
+    fun mainActivity_noTextCrushedToSingleLetterPerLine() {
+        ActivityScenario.launch(MainActivity::class.java).use {
+            composeRule.waitForIdle()
+
+            val issues = mutableListOf<String>()
+            fun assertNoCrushedText(screenName: String) {
+                val allNodes = composeRule.onAllNodes(androidx.compose.ui.test.hasText("", substring = true))
+                    .fetchSemanticsNodes(atLeastOneRootRequired = false)
+                for (node in allNodes) {
+                    val texts = node.config.getOrElse(androidx.compose.ui.semantics.SemanticsProperties.Text) { emptyList() }
+                    val raw = texts.joinToString(" ") { it.text }.trim()
+                    if (raw.length >= 4 && !raw.contains('\n')) {
+                        val results = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+                        val action = node.config.getOrElseNullable(androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult) { null }
+                        val ok = action?.action?.invoke(results) == true
+                        if (ok && results.isNotEmpty()) {
+                            val layout = results.first()
+                            if (layout.lineCount >= raw.replace(" ", "").length.coerceAtLeast(3) || node.size.width <= 0) {
+                                issues.add("[$screenName] '$raw' lineCount=${layout.lineCount} size=${node.size}")
+                            }
+                        }
+                    }
+                }
+            }
+
+            assertNoCrushedText("HeroWelcomeDialog")
+            composeRule.onNodeWithText("START OPERATING").performClick()
+            composeRule.waitForIdle()
+            assertNoCrushedText("LessonsScreen")
+
+            composeRule.onNodeWithTag("daily_streak_pill").performClick()
+            composeRule.waitForIdle()
+            assertNoCrushedText("StreakDetailsDialog")
+            composeRule.onNodeWithText("KEEP GOING").performClick()
+            composeRule.waitForIdle()
+
+            composeRule.onNodeWithTag("hearts_pill").performClick()
+            composeRule.waitForIdle()
+            assertNoCrushedText("HeartsDialog")
+            composeRule.onNodeWithTag("close_hearts_dialog_button").performClick()
+            composeRule.waitForIdle()
+
+            val firstNode = com.example.data.MorsePathData.NODES.first()
+            composeRule.onNodeWithContentDescription(firstNode.title).performClick()
+            composeRule.waitForIdle()
+            assertNoCrushedText("LessonPreviewSheet")
+            composeRule.onNodeWithTag("start_lesson_button").performClick()
+            composeRule.waitForIdle()
+            assertNoCrushedText("DuolingoLessonView")
+            composeRule.onNodeWithTag("lesson_close_button").performClick()
+            composeRule.waitForIdle()
+            assertNoCrushedText("LessonExitDialog")
+            composeRule.onNodeWithText("END SESSION").performClick()
+            composeRule.waitForIdle()
+
+            composeRule.onNodeWithTag("tab_story").performClick()
+            composeRule.waitForIdle()
+            assertNoCrushedText("StoryModeScreen")
+
+            composeRule.onNodeWithTag("tab_practice").performClick()
+            composeRule.waitForIdle()
+            assertNoCrushedText("PracticeScreen")
+
+            composeRule.onNodeWithTag("tab_shop").performClick()
+            composeRule.waitForIdle()
+            assertNoCrushedText("ShopScreen")
+
+            composeRule.onNodeWithTag("tab_profile").performClick()
+            composeRule.waitForIdle()
+            assertNoCrushedText("ProfileScreen")
+
+            org.junit.Assert.assertTrue(
+                "Crushed text found:\n" + issues.joinToString("\n"),
+                issues.isEmpty()
+            )
         }
     }
 }

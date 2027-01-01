@@ -51,6 +51,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -80,8 +81,8 @@ data class NavItem(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MainScreen(viewModel: MorseViewModel = viewModel()) {
-    var selectedTab by remember { mutableIntStateOf(0) }
-    var showHeroWelcome by remember { mutableStateOf(true) }
+    var selectedTab by rememberSaveable { mutableIntStateOf(0) }
+    var showHeroWelcome by rememberSaveable { mutableStateOf(true) }
     var isLessonActive by remember { mutableStateOf(false) }
     val userProfile by viewModel.userProfile.collectAsState()
     val pendingStreakCelebration by viewModel.pendingStreakCelebration.collectAsState()
@@ -133,12 +134,16 @@ fun MainScreen(viewModel: MorseViewModel = viewModel()) {
                             Text(
                                 text = when (tab) {
                                     0 -> "Morse Path"
-                                    1 -> "SOS Emergency Missions"
-                                    2 -> "Signal Lab"
-                                    3 -> "Costumes & Gear"
-                                    else -> "Operator Profile"
+                                    1 -> "SOS Stories"
+                                    2 -> "Practice Lab"
+                                    3 -> "Gem Shop"
+                                    else -> "Profile"
                                 },
-                                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Black)
+                                style = MaterialTheme.typography.titleLarge.copy(
+                                    fontWeight = FontWeight.Black,
+                                    letterSpacing = 0.2.sp
+                                ),
+                                color = MaterialTheme.colorScheme.onBackground
                             )
                         }
                     },

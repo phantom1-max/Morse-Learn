@@ -34,12 +34,14 @@ import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -74,6 +76,14 @@ fun TelegraphKey(
     var morseBuffer by remember { mutableStateOf("") }
     val decodedText = remember(morseBuffer) { MorseEngine.morseToText(morseBuffer) }
     val scope = rememberCoroutineScope()
+    val currentFrequencyHz by rememberUpdatedState(frequencyHz)
+    val currentWpm by rememberUpdatedState(wpm)
+
+    DisposableEffect(Unit) {
+        onDispose {
+            morsePlayer.stopContinuousTone()
+        }
+    }
 
     fun appendSymbol(symbol: String) {
         morseBuffer = if (morseBuffer.isEmpty()) symbol else "$morseBuffer$symbol"
@@ -98,8 +108,6 @@ fun TelegraphKey(
         if (morseBuffer.isNotEmpty()) {
             morseBuffer = if (morseBuffer.endsWith(" / ")) {
                 morseBuffer.dropLast(3)
-            } else if (morseBuffer.endsWith(" ")) {
-                morseBuffer.dropLast(1)
             } else {
                 morseBuffer.dropLast(1)
             }
@@ -153,13 +161,13 @@ fun TelegraphKey(
                         Row {
                             IconButton(
                                 onClick = { backspace() },
-                                modifier = Modifier.size(36.dp).testTag("key_backspace_button")
+                                modifier = Modifier.testTag("key_backspace_button")
                             ) {
                                 Icon(Icons.Default.Backspace, contentDescription = "Backspace", modifier = Modifier.size(18.dp))
                             }
                             IconButton(
                                 onClick = { clear() },
-                                modifier = Modifier.size(36.dp).testTag("key_clear_button")
+                                modifier = Modifier.testTag("key_clear_button")
                             ) {
                                 Icon(Icons.Default.Clear, contentDescription = "Clear all", modifier = Modifier.size(18.dp))
                             }
@@ -173,7 +181,7 @@ fun TelegraphKey(
                             fontWeight = FontWeight.Bold,
                             fontFamily = FontFamily.Monospace
                         ),
-                        color = if (decodedText.isEmpty()) MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+                        color = if (decodedText.isEmpty()) MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.70f)
                         else MaterialTheme.colorScheme.onSurface
                     )
 
@@ -344,18 +352,23 @@ fun TelegraphKey(
                                     awaitFirstDown()
                                     isPressed = true
                                     pressStartTime = System.currentTimeMillis()
-                                    morsePlayer.startContinuousTone(frequencyHz)
+                                    morsePlayer.startContinuousTone(currentFrequencyHz)
 
-                                    waitForUpOrCancellation()
-                                    isPressed = false
-                                    morsePlayer.stopContinuousTone()
+                                    val releasedUp = try {
+                                        waitForUpOrCancellation() != null
+                                    } finally {
+                                        isPressed = false
+                                        morsePlayer.stopContinuousTone()
+                                    }
 
-                                    val holdDuration = System.currentTimeMillis() - pressStartTime
-                                    val threshold = (MorseEngine.ditDurationMs(wpm) * 1.8).toLong()
-                                    if (holdDuration < threshold) {
-                                        appendSymbol(".")
-                                    } else {
-                                        appendSymbol("-")
+                                    if (releasedUp) {
+                                        val holdDuration = System.currentTimeMillis() - pressStartTime
+                                        val threshold = (MorseEngine.ditDurationMs(currentWpm) * 1.8).toLong()
+                                        if (holdDuration < threshold) {
+                                            appendSymbol(".")
+                                        } else {
+                                            appendSymbol("-")
+                                        }
                                     }
                                 }
                             },

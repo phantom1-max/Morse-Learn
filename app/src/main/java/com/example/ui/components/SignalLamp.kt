@@ -128,13 +128,16 @@ fun SignalLamp(
 
         if (label != null) {
             Spacer(modifier = Modifier.height(6.dp))
+            val isDark = androidx.compose.foundation.isSystemInDarkTheme()
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelSmall.copy(
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 1.2.sp
                 ),
-                color = if (isLit) Color(0xFFFFC107) else MaterialTheme.colorScheme.onSurfaceVariant
+                color = if (isLit) {
+                    if (isDark) Color(0xFFFFD54F) else Color(0xFF92400E)
+                } else MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
     }
